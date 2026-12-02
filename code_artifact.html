@@ -1,0 +1,1854 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+    <title>디지털 이름 도장 & 자필 사인 생성기 - 모바일·PC 반응형 웹앱</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: 다양한 한글 도장 및 서명 서체 9종 로드 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Dokdo&family=East+Sea+Dokdo&family=Gowun+Batang:wght@700&family=Hahmlet:wght@700&family=Nanum+Brush+Script&family=Nanum+Myeongjo:wght@700;800&family=Noto+Sans+KR:wght@500;700;900&family=Noto+Serif+KR:wght@700;900&family=Song+Myung&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        html, body {
+            font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #f8fafc;
+            overscroll-behavior-y: contain; /* 모바일 당겨서 새로고침 방지 */
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* 투명 배경 확인용 체커보드 패턴 */
+        .checkerboard-bg {
+            background-color: #ffffff;
+            background-image: 
+                linear-gradient(45deg, #e2e8f0 25%, transparent 25%), 
+                linear-gradient(-45deg, #e2e8f0 25%, transparent 25%), 
+                linear-gradient(45deg, transparent 75%, #e2e8f0 75%), 
+                linear-gradient(-45deg, transparent 75%, #e2e8f0 75%);
+            background-size: 20px 20px;
+            background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+        }
+
+        /* 모바일 터치 서명 시 브라우저 스크롤·확대 완벽 차단 */
+        #signaturePad {
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+            cursor: crosshair;
+        }
+
+        /* 모바일 터치 친화형 커스텀 슬라이더 */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 8px;
+            border-radius: 999px;
+            background: #e2e8f0;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: #dc2626;
+            border: 3px solid #ffffff;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+            cursor: pointer;
+            transition: transform 0.12s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:active {
+            transform: scale(1.15);
+        }
+        input[type="range"]::-moz-range-thumb {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: #dc2626;
+            border: 3px solid #ffffff;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+            cursor: pointer;
+        }
+
+        /* 사인 모드일 때 슬라이더 썸 인디고 테마 */
+        body.mode-sign input[type="range"]::-webkit-slider-thumb {
+            background: #4f46e5;
+        }
+        body.mode-sign input[type="range"]::-moz-range-thumb {
+            background: #4f46e5;
+        }
+
+        /* 아이폰 노치 하단 여백 대응 */
+        .pb-safe {
+            padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+        }
+
+        /* 커스텀 스크롤바 */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col overflow-x-hidden pb-24 lg:pb-8">
+
+    <!-- 상단 헤더 -->
+    <header class="bg-white/95 backdrop-blur-md border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2">
+            <!-- 브랜드 로고 & 타이틀 -->
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div id="brandLogoIcon" class="w-9 h-9 rounded-xl bg-red-600 text-white flex items-center justify-center font-serif font-bold text-lg shadow-sm border border-red-700 shrink-0 transition-colors">
+                    인
+                </div>
+                <div class="min-w-0">
+                    <h1 class="text-sm sm:text-lg font-bold text-slate-900 tracking-tight truncate flex items-center gap-2">
+                        디지털 도장 & 자필 사인 생성기
+                        <span class="hidden md:inline-block text-[11px] font-semibold bg-red-50 text-red-600 px-2 py-0.5 rounded-full border border-red-200">공문서·학급서류용</span>
+                    </h1>
+                    <p class="text-[11px] text-slate-500 hidden sm:block truncate">스마트폰·태블릿·PC 어디서나 3초 만에 투명 PNG 제작</p>
+                </div>
+            </div>
+
+            <!-- 데스크톱/태블릿 상단 모드 전환 탭 -->
+            <div class="hidden sm:flex bg-slate-100 p-1 rounded-xl border border-slate-200/80 shrink-0">
+                <button type="button" data-app-mode="stamp" class="app-mode-tab active min-h-[38px] px-4 py-1.5 rounded-lg text-sm font-bold bg-white text-red-600 shadow-sm transition flex items-center gap-1.5">
+                    <i data-lucide="stamp" class="w-4 h-4"></i>
+                    <span>도장 만들기</span>
+                </button>
+                <button type="button" data-app-mode="sign" class="app-mode-tab min-h-[38px] px-4 py-1.5 rounded-lg text-sm font-semibold text-slate-600 hover:text-slate-900 transition flex items-center gap-1.5">
+                    <i data-lucide="pen-tool" class="w-4 h-4"></i>
+                    <span>사인(서명) 만들기</span>
+                </button>
+            </div>
+
+            <!-- 우측 초기화 & 상단 저장 버튼 -->
+            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <button id="resetBtn" type="button" class="min-h-[44px] min-w-[44px] sm:min-w-0 px-2.5 sm:px-3 rounded-xl text-xs sm:text-sm text-slate-600 hover:text-slate-900 hover:bg-slate-100 active:bg-slate-200 transition flex items-center justify-center gap-1.5 font-medium" title="현재 설정 초기화">
+                    <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">초기화</span>
+                </button>
+                <button id="topDownloadBtn" type="button" class="hidden sm:flex min-h-[44px] bg-red-600 hover:bg-red-700 active:bg-red-800 text-white text-sm font-semibold px-4 rounded-xl shadow-sm transition items-center gap-1.5">
+                    <i data-lucide="download" class="w-4 h-4"></i>
+                    <span>PNG 저장</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 스마트폰 전용 세그먼트 모드 전환 탭 (최소 44px 터치 타겟) -->
+        <div class="sm:hidden border-t border-slate-100 bg-slate-50/90 px-3 py-2">
+            <div class="grid grid-cols-2 bg-slate-200/80 p-1 rounded-xl gap-1">
+                <button type="button" data-app-mode="stamp" class="app-mode-tab active min-h-[44px] rounded-lg text-xs font-bold bg-white text-red-600 shadow-sm transition flex items-center justify-center gap-1.5">
+                    <i data-lucide="stamp" class="w-4 h-4"></i>
+                    <span>도장 만들기</span>
+                </button>
+                <button type="button" data-app-mode="sign" class="app-mode-tab min-h-[44px] rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition flex items-center justify-center gap-1.5">
+                    <i data-lucide="pen-tool" class="w-4 h-4"></i>
+                    <span>사인(서명) 만들기</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 메인 컨텐츠 영역 -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
+            
+            <!-- ======================================================== -->
+            <!-- 우측(모바일에서는 최상단) 실시간 미리보기 & 결재란 패널  -->
+            <!-- ======================================================== -->
+            <div class="lg:col-span-5 lg:order-2 lg:sticky lg:top-20 space-y-4">
+                <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+                    
+                    <!-- 미리보기 상단 모드 및 배경 전환 바 -->
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-3.5 border-b border-slate-100">
+                        <div class="flex bg-slate-100 p-1 rounded-xl">
+                            <button type="button" id="modeStampBtn" class="min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm transition">
+                                단독 미리보기
+                            </button>
+                            <button type="button" id="modeDocBtn" class="min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition flex items-center gap-1">
+                                <i data-lucide="file-check-2" class="w-3.5 h-3.5 text-red-600"></i>
+                                결재란 미리보기
+                            </button>
+                        </div>
+
+                        <!-- 배경 투명/흰색 전환 -->
+                        <div class="flex items-center gap-1 text-xs">
+                            <span class="text-slate-500 font-medium mr-0.5 hidden sm:inline">배경:</span>
+                            <button type="button" id="bgTransparentBtn" class="min-h-[38px] px-2.5 py-1 rounded-lg border border-red-600 bg-red-50 text-red-700 font-bold transition">
+                                투명
+                            </button>
+                            <button type="button" id="bgWhiteBtn" class="min-h-[38px] px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-600 font-medium hover:bg-slate-50 transition">
+                                흰색
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 1) 단독 미리보기 영역 -->
+                    <div id="stampPreviewArea" class="my-4 sm:my-5 flex flex-col items-center justify-center">
+                        <div id="canvasWrapper" class="checkerboard-bg w-full max-w-[260px] sm:max-w-[310px] aspect-square rounded-2xl border border-slate-200 shadow-inner flex items-center justify-center p-4 sm:p-6 relative overflow-hidden transition-all">
+                            <canvas id="stampCanvas" width="500" height="500" class="w-full h-full object-contain drop-shadow-sm"></canvas>
+                            <img id="signPreviewImg" alt="서명 미리보기" class="hidden max-w-full max-h-full object-contain drop-shadow-sm">
+                            <span id="bgBadge" class="absolute bottom-2 right-2.5 text-[10px] font-medium bg-slate-900/75 text-white px-2 py-0.5 rounded-md backdrop-blur-sm">
+                                500×500px · 투명 PNG
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- 2) 실제 공문서 결재란 시뮬레이션 미리보기 -->
+                    <div id="docPreviewArea" class="hidden my-4 sm:my-5">
+                        <div class="bg-[#fdfdfd] border border-slate-300 rounded-xl p-3.5 sm:p-5 shadow-inner font-serif text-slate-800 relative overflow-hidden">
+                            <div class="text-[11px] text-slate-400 font-sans mb-2 flex items-center justify-between gap-1">
+                                <span class="truncate">[공문서 · 학급서류 결재란 예시]</span>
+                                <span id="docSimModeBadge" class="text-red-600 font-semibold shrink-0">도장 적용 중</span>
+                            </div>
+                            
+                            <!-- 가상 공문서 상단 헤더 -->
+                            <div class="border-b-2 border-slate-800 pb-2.5 mb-3 flex flex-col sm:flex-row justify-between items-start sm:items-end gap-2.5">
+                                <div class="min-w-0">
+                                    <p class="text-[10px] text-slate-500">제 2026-104 호</p>
+                                    <h3 class="text-xs sm:text-sm font-bold tracking-tight">2026학년도 현장체험학습 실시 계획(안)</h3>
+                                </div>
+                                <!-- 결재 박스 (담당 / 팀장 / 부장(교감·교장)) -->
+                                <table class="border-collapse border border-slate-700 text-center text-[10px] sm:text-[11px] bg-white shrink-0 self-end">
+                                    <tr>
+                                        <th rowspan="2" class="border border-slate-700 px-1.5 py-1 bg-slate-100 font-bold w-6">결<br>재</th>
+                                        <th class="border border-slate-700 px-2 py-0.5 bg-slate-50 font-normal">담당</th>
+                                        <th class="border border-slate-700 px-2 py-0.5 bg-slate-50 font-normal">팀장</th>
+                                        <th class="border border-slate-700 px-1.5 py-0.5 bg-slate-50 font-normal">부장<span class="hidden sm:inline">(교감)</span></th>
+                                    </tr>
+                                    <tr class="h-12">
+                                        <td class="border border-slate-700 w-14 relative p-0.5">
+                                            <img id="docOverlayStamp1" alt="담당자 날인" class="w-12 h-11 object-contain mx-auto transform -rotate-2 opacity-95">
+                                        </td>
+                                        <td class="border border-slate-700 w-14 text-slate-300 text-[10px]">(서명)</td>
+                                        <td class="border border-slate-700 w-14 text-slate-300 text-[10px]">(서명)</td>
+                                    </tr>
+                                </table>
+                            </div>
+
+                            <!-- 가상 본문 및 성명 날인란 -->
+                            <div class="space-y-1.5 text-xs leading-relaxed text-slate-600">
+                                <p>1. 관련: 창의적 체험활동 교육과정 운영 계획</p>
+                                <p>2. 위와 같이 학생 안전교육 및 체험학습을 실시하고자 합니다.</p>
+                                <div class="pt-3 mt-2 border-t border-dashed border-slate-200 flex items-center justify-end gap-2 text-slate-800 font-medium">
+                                    <span>작성자 :</span>
+                                    <span id="docPreviewNameText" class="font-bold tracking-widest">홍 길 동</span>
+                                    <div class="relative inline-flex items-center justify-center w-14 h-10">
+                                        <span class="text-slate-400 text-xs">(인/서명)</span>
+                                        <img id="docOverlayStamp2" alt="날인 오버레이" class="w-14 h-11 object-contain absolute inset-0 m-auto transform rotate-1">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 회전 미세 조정 (도장 모드 전용) -->
+                    <div id="rotationControlBox" class="mb-4 bg-slate-50 p-3 rounded-xl border border-slate-200/80">
+                        <div class="flex justify-between text-xs mb-2">
+                            <span class="font-semibold text-slate-700">도장 기울기(회전 각도)</span>
+                            <span id="rotationVal" class="font-mono text-slate-500">0°</span>
+                        </div>
+                        <input type="range" id="stampRotation" min="-15" max="15" value="0" class="w-full cursor-pointer">
+                    </div>
+
+                    <!-- 데스크톱/태블릿용 다운로드 & 클립보드 복사 버튼 -->
+                    <div class="hidden lg:block space-y-2.5">
+                        <button id="mainDownloadBtn" type="button"
+                            class="w-full min-h-[48px] py-3 px-5 bg-red-600 hover:bg-red-700 active:bg-red-800 text-white font-bold rounded-xl shadow-md shadow-red-600/20 transition flex items-center justify-center gap-2 text-base">
+                            <i data-lucide="download" class="w-5 h-5"></i>
+                            <span id="mainDownloadLabel">투명 배경 도장 이미지 저장 (PNG)</span>
+                        </button>
+
+                        <button id="copyClipboardBtn" type="button"
+                            class="w-full min-h-[44px] py-2.5 px-4 bg-slate-800 hover:bg-slate-900 active:bg-black text-white font-semibold rounded-xl transition flex items-center justify-center gap-2 text-sm shadow-sm">
+                            <i data-lucide="clipboard-copy" class="w-4 h-4 text-emerald-400"></i>
+                            <span>클립보드에 이미지 복사 (Ctrl+V 붙여넣기)</span>
+                        </button>
+                    </div>
+                    
+                    <p class="text-[11px] text-center text-slate-500 mt-2 lg:mt-3">
+                        한글(HWP), MS Word, 엑셀, PDF, 구글 문서, NEIS 서류에 바로 활용 가능
+                    </p>
+                </div>
+
+                <!-- 활용 팁 카드 (데스크톱 표시) -->
+                <div class="hidden lg:block bg-amber-50/80 border border-amber-200/80 rounded-2xl p-4 text-xs text-amber-900 space-y-1.5">
+                    <div class="font-bold flex items-center gap-1.5 text-amber-800">
+                        <i data-lucide="lightbulb" class="w-4 h-4 text-amber-600"></i>
+                        한글(HWP) · 워드 · 엑셀 초간편 삽입 팁
+                    </div>
+                    <p class="leading-relaxed text-amber-800/90">
+                        <strong>[클립보드에 이미지 복사]</strong> 버튼을 누른 뒤 문서에서 <kbd class="px-1.5 py-0.5 bg-white border border-amber-300 rounded text-[10px] font-mono">Ctrl+V</kbd>를 누르면 즉시 삽입됩니다. 개체 속성에서 <strong>‘글 앞으로’</strong>를 선택하면 <strong>‘(인)’</strong> 글자 위에 자연스럽게 겹쳐집니다.
+                    </p>
+                </div>
+            </div>
+
+            <!-- ======================================================== -->
+            <!-- 좌측(모바일에서는 하단) 작업 및 세부 설정 패널           -->
+            <!-- ======================================================== -->
+            <div class="lg:col-span-7 lg:order-1 space-y-4 sm:space-y-5">
+                
+                <!-- ========================================== -->
+                <!-- [모드 A] 도장 만들기 컨트롤 영역             -->
+                <!-- ========================================== -->
+                <div id="stampControlsContainer" class="space-y-4 sm:space-y-5">
+                    <!-- 1. 이름 및 글자 배열 설정 -->
+                    <section class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+                        <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider mb-3.5 flex items-center gap-2">
+                            <span class="w-5 h-5 rounded-full bg-red-100 text-red-600 flex items-center justify-center text-xs font-extrabold">1</span>
+                            도장 문구 및 배열 설정
+                        </h2>
+                        
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                            <div>
+                                <label for="stampName" class="block text-xs font-semibold text-slate-700 mb-1.5">새길 이름 (2~4글자 권장, 최대 6자)</label>
+                                <div class="relative">
+                                    <input type="text" id="stampName" value="홍길동" maxlength="6" placeholder="예: 홍길동"
+                                        class="w-full min-h-[46px] px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-base font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500 focus:bg-white transition">
+                                    <span id="charCountBadge" class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-slate-400">3자</span>
+                                </div>
+                            </div>
+
+                            <div class="flex flex-col justify-end">
+                                <label class="min-h-[46px] flex items-center gap-3 px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 active:bg-slate-200 cursor-pointer transition select-none">
+                                    <input type="checkbox" id="appendIn" class="w-5 h-5 text-red-600 rounded border-slate-300 focus:ring-red-500 shrink-0">
+                                    <div>
+                                        <span class="text-sm font-semibold text-slate-800 block leading-tight">'인(印)' 글자 자동 추가</span>
+                                        <span class="text-[11px] text-slate-500">3글자 이름에 '인'을 붙여 2×2 격자 완성</span>
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- 배치(레이아웃) 스타일 -->
+                        <div class="mt-4 pt-4 border-t border-slate-100">
+                            <label class="block text-xs font-semibold text-slate-700 mb-2">글자 배치 방향</label>
+                            <div class="grid grid-cols-3 gap-2" id="layoutGroup">
+                                <button type="button" data-layout="auto" class="layout-btn active min-h-[54px] flex flex-col items-center justify-center p-2 rounded-xl border-2 border-red-600 bg-red-50/60 text-red-700 transition">
+                                    <span class="text-xs font-bold">전통 자동 배열</span>
+                                    <span class="text-[10px] text-slate-500 mt-0.5">세로 / 2×2 격자</span>
+                                </button>
+                                <button type="button" data-layout="vertical" class="layout-btn min-h-[54px] flex flex-col items-center justify-center p-2 rounded-xl border border-slate-200 hover:border-slate-300 bg-white text-slate-700 transition">
+                                    <span class="text-xs font-bold">1열 세로 쓰기</span>
+                                    <span class="text-[10px] text-slate-500 mt-0.5">위에서 아래로</span>
+                                </button>
+                                <button type="button" data-layout="horizontal" class="layout-btn min-h-[54px] flex flex-col items-center justify-center p-2 rounded-xl border border-slate-200 hover:border-slate-300 bg-white text-slate-700 transition">
+                                    <span class="text-xs font-bold">1열 가로 쓰기</span>
+                                    <span class="text-[10px] text-slate-500 mt-0.5">왼쪽에서 오른쪽</span>
+                                </button>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- 2. 한글 서체(글씨체) 선택 -->
+                    <section class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+                        <div class="flex items-center justify-between mb-3">
+                            <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
+                                <span class="w-5 h-5 rounded-full bg-red-100 text-red-600 flex items-center justify-center text-xs font-extrabold">2</span>
+                                한글 서체(글씨체) 선택
+                            </h2>
+                            <span id="fontLoadingStatus" class="text-[11px] text-emerald-600 font-medium flex items-center gap-1">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> 9종 서체 준비됨
+                            </span>
+                        </div>
+
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-2.5" id="fontGrid">
+                            <!-- JS로 서체 카드 렌더링 -->
+                        </div>
+
+                        <!-- 글자 크기, 자간/행간, 굵기 미세 조정 -->
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-4 pt-4 border-t border-slate-100">
+                            <div>
+                                <div class="flex justify-between text-xs mb-2">
+                                    <span class="font-semibold text-slate-700">글자 크기</span>
+                                    <span id="fontScaleVal" class="font-mono text-slate-500">100%</span>
+                                </div>
+                                <input type="range" id="fontScale" min="65" max="125" value="100" class="w-full cursor-pointer">
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-xs mb-2">
+                                    <span class="font-semibold text-slate-700">자간/행간 간격</span>
+                                    <span id="charSpacingVal" class="font-mono text-slate-500">90%</span>
+                                </div>
+                                <input type="range" id="charSpacing" min="65" max="115" value="90" class="w-full cursor-pointer">
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-xs mb-2">
+                                    <span class="font-semibold text-slate-700">글자 굵기 보정</span>
+                                    <span id="strokeBoldVal" class="font-mono text-slate-500">보통</span>
+                                </div>
+                                <input type="range" id="strokeBold" min="0" max="6" step="1" value="1" class="w-full cursor-pointer">
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- 3. 외곽선 모양 및 색상·질감 설정 -->
+                    <section class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+                        <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider mb-3.5 flex items-center gap-2">
+                            <span class="w-5 h-5 rounded-full bg-red-100 text-red-600 flex items-center justify-center text-xs font-extrabold">3</span>
+                            테두리 모양 · 색상 · 인주 질감
+                        </h2>
+
+                        <!-- 도장 모양 선택 -->
+                        <div class="mb-4">
+                            <label class="block text-xs font-semibold text-slate-700 mb-2">도장 외곽선 모양</label>
+                            <div class="grid grid-cols-4 gap-2" id="shapeGroup">
+                                <button type="button" data-shape="circle" class="shape-btn active min-h-[60px] flex flex-col items-center justify-center p-2 rounded-xl border-2 border-red-600 bg-red-50/60 text-red-700 transition">
+                                    <div class="w-6 h-6 rounded-full border-2 border-current mb-1"></div>
+                                    <span class="text-xs font-bold">원형</span>
+                                </button>
+                                <button type="button" data-shape="square" class="shape-btn min-h-[60px] flex flex-col items-center justify-center p-2 rounded-xl border border-slate-200 hover:border-slate-300 bg-white text-slate-700 transition">
+                                    <div class="w-6 h-6 rounded-sm border-2 border-current mb-1"></div>
+                                    <span class="text-xs font-bold">사각형</span>
+                                </button>
+                                <button type="button" data-shape="oval" class="shape-btn min-h-[60px] flex flex-col items-center justify-center p-2 rounded-xl border border-slate-200 hover:border-slate-300 bg-white text-slate-700 transition">
+                                    <div class="w-4 h-6 rounded-full border-2 border-current mb-1"></div>
+                                    <span class="text-xs font-bold">타원형</span>
+                                </button>
+                                <button type="button" data-shape="none" class="shape-btn min-h-[60px] flex flex-col items-center justify-center p-2 rounded-xl border border-slate-200 hover:border-slate-300 bg-white text-slate-700 transition">
+                                    <div class="w-6 h-6 border border-dashed border-slate-400 rounded flex items-center justify-center text-[10px] mb-1">無</div>
+                                    <span class="text-xs font-bold">없음</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 테두리 두께 & 모서리 둥글기 -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
+                            <div>
+                                <div class="flex justify-between text-xs mb-2">
+                                    <span class="font-semibold text-slate-700">외곽선 두께</span>
+                                    <span id="borderWidthVal" class="font-mono text-slate-500">14px</span>
+                                </div>
+                                <input type="range" id="borderWidth" min="4" max="28" value="14" class="w-full cursor-pointer">
+                            </div>
+                            <div id="radiusControlWrapper" class="opacity-40 pointer-events-none transition-opacity">
+                                <div class="flex justify-between text-xs mb-2">
+                                    <span class="font-semibold text-slate-700">사각형 모서리 둥글기</span>
+                                    <span id="borderRadiusVal" class="font-mono text-slate-500">24px</span>
+                                </div>
+                                <input type="range" id="borderRadius" min="0" max="90" value="24" class="w-full cursor-pointer">
+                            </div>
+                        </div>
+
+                        <!-- 인주 색상 프리셋 & 빈티지 질감 -->
+                        <div class="pt-4 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-2">인주 색상 선택</label>
+                                <div class="flex items-center gap-2.5 flex-wrap">
+                                    <button type="button" data-color="#D92B2B" title="전통 인주 빨강" class="color-preset w-10 h-10 rounded-full bg-[#D92B2B] ring-2 ring-offset-2 ring-red-600 transition transform active:scale-95"></button>
+                                    <button type="button" data-color="#B91C1C" title="진홍색" class="color-preset w-10 h-10 rounded-full bg-[#B91C1C] border border-black/10 transition transform active:scale-95"></button>
+                                    <button type="button" data-color="#EA580C" title="관인 주황" class="color-preset w-10 h-10 rounded-full bg-[#EA580C] border border-black/10 transition transform active:scale-95"></button>
+                                    <button type="button" data-color="#111827" title="공문서 검정" class="color-preset w-10 h-10 rounded-full bg-[#111827] border border-black/10 transition transform active:scale-95"></button>
+                                    <button type="button" data-color="#1D4ED8" title="결재 파랑" class="color-preset w-10 h-10 rounded-full bg-[#1D4ED8] border border-black/10 transition transform active:scale-95"></button>
+                                    <label class="relative w-10 h-10 rounded-full border border-slate-300 flex items-center justify-center cursor-pointer overflow-hidden bg-gradient-to-tr from-amber-200 via-rose-300 to-indigo-300" title="사용자 지정 색상">
+                                        <input type="color" id="customColor" value="#D92B2B" class="opacity-0 absolute inset-0 w-full h-full cursor-pointer">
+                                        <i data-lucide="pipette" class="w-4 h-4 text-slate-800 pointer-events-none"></i>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <div>
+                                <div class="flex justify-between text-xs mb-2">
+                                    <span class="font-semibold text-slate-700 flex items-center gap-1.5">
+                                        인주 번짐/빈티지 질감
+                                        <button type="button" id="refreshTextureBtn" title="질감 패턴 새로고침" class="text-slate-500 hover:text-red-600 p-1 rounded-lg bg-slate-100">
+                                            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                                        </button>
+                                    </span>
+                                    <span id="textureVal" class="font-mono text-slate-500">25%</span>
+                                </div>
+                                <input type="range" id="textureIntensity" min="0" max="100" value="25" class="w-full cursor-pointer">
+                                <p class="text-[11px] text-slate-400 mt-1.5">0%는 깔끔한 디지털 벡터, 높일수록 찍힌 질감 연출</p>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+
+                <!-- ========================================== -->
+                <!-- [모드 B] 사인(서명) 만들기 컨트롤 영역      -->
+                <!-- ========================================== -->
+                <div id="signControlsContainer" class="hidden space-y-4 sm:space-y-5">
+                    
+                    <!-- 1. 고해상도 전자 서명 드로잉 패드 -->
+                    <section class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                            <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
+                                <span class="w-5 h-5 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-xs font-extrabold">1</span>
+                                자필 서명(사인) 그리기
+                            </h2>
+                            <!-- 실행취소 / 다시실행 / 전체지우기 (44px 터치 타겟) -->
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" id="signUndoBtn" disabled title="실행 취소 (Ctrl+Z)"
+                                    class="min-h-[40px] px-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 active:bg-slate-100 disabled:opacity-40 disabled:pointer-events-none text-xs font-semibold flex items-center gap-1 transition">
+                                    <i data-lucide="undo-2" class="w-3.5 h-3.5"></i>
+                                    <span>취소</span>
+                                </button>
+                                <button type="button" id="signRedoBtn" disabled title="다시 실행 (Ctrl+Y)"
+                                    class="min-h-[40px] px-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 active:bg-slate-100 disabled:opacity-40 disabled:pointer-events-none text-xs font-semibold flex items-center gap-1 transition">
+                                    <i data-lucide="redo-2" class="w-3.5 h-3.5"></i>
+                                    <span>복구</span>
+                                </button>
+                                <button type="button" id="signClearBtn"
+                                    class="min-h-[40px] px-2.5 rounded-xl border border-red-200 bg-red-50 text-red-600 hover:bg-red-100 active:bg-red-200 text-xs font-semibold flex items-center gap-1 transition">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                    <span>지우기</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 서명 패드 캔버스 래퍼 -->
+                        <div class="relative w-full aspect-[16/10] sm:aspect-[16/9] rounded-xl border-2 border-dashed border-slate-300 bg-white overflow-hidden shadow-inner">
+                            <canvas id="signaturePad" class="w-full h-full block"></canvas>
+                            
+                            <!-- 빈 캔버스 안내 플레이스홀더 -->
+                            <div id="signPlaceholder" class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-slate-400 select-none px-4 text-center transition-opacity">
+                                <i data-lucide="pen-tool" class="w-7 h-7 sm:w-8 sm:h-8 mb-2 text-slate-300"></i>
+                                <p class="text-xs sm:text-sm font-semibold text-slate-500">여기에 손가락, 터치펜 또는 마우스로 서명하세요</p>
+                                <p class="text-[11px] text-slate-400 mt-0.5">속도와 필압에 따라 자연스러운 펜촉 강약이 표현됩니다</p>
+                            </div>
+
+                            <!-- 좌측 하단 가이드선 표시 토글 -->
+                            <div class="absolute bottom-2 left-2.5 flex items-center gap-2">
+                                <label class="min-h-[34px] inline-flex items-center gap-1.5 bg-white/95 backdrop-blur-sm border border-slate-200 px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-700 cursor-pointer shadow-sm select-none">
+                                    <input type="checkbox" id="signGuideToggle" checked class="w-4 h-4 text-indigo-600 rounded border-slate-300">
+                                    <span>가이드선 표시</span>
+                                </label>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- 2. 펜 종류, 굵기, 잉크 색상 및 여백 설정 -->
+                    <section class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
+                        <div>
+                            <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider mb-3 flex items-center gap-2">
+                                <span class="w-5 h-5 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-xs font-extrabold">2</span>
+                                펜 종류 및 잉크 설정
+                            </h2>
+
+                            <!-- 펜 종류 3종 선택 -->
+                            <div class="grid grid-cols-3 gap-2" id="penTypeGroup">
+                                <button type="button" data-pen="fountain" class="pen-type-btn active min-h-[68px] flex flex-col items-center justify-center p-2.5 rounded-xl border-2 border-indigo-600 bg-indigo-50/60 text-indigo-700 transition">
+                                    <i data-lucide="feather" class="w-5 h-5 mb-1"></i>
+                                    <span class="text-xs font-bold">만년필</span>
+                                    <span class="text-[10px] text-slate-500 mt-0.5 text-center leading-tight">속도·필압 반응</span>
+                                </button>
+                                <button type="button" data-pen="brush" class="pen-type-btn min-h-[68px] flex flex-col items-center justify-center p-2.5 rounded-xl border border-slate-200 hover:border-slate-300 bg-white text-slate-700 transition">
+                                    <i data-lucide="brush" class="w-5 h-5 mb-1"></i>
+                                    <span class="text-xs font-bold">캘리 붓펜</span>
+                                    <span class="text-[10px] text-slate-500 mt-0.5 text-center leading-tight">강약 대비 극대화</span>
+                                </button>
+                                <button type="button" data-pen="marker" class="pen-type-btn min-h-[68px] flex flex-col items-center justify-center p-2.5 rounded-xl border border-slate-200 hover:border-slate-300 bg-white text-slate-700 transition">
+                                    <i data-lucide="highlighter" class="w-5 h-5 mb-1"></i>
+                                    <span class="text-xs font-bold">네임펜</span>
+                                    <span class="text-[10px] text-slate-500 mt-0.5 text-center leading-tight">일정한 굵기</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 펜 굵기 & 잉크 색상 -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-slate-100">
+                            <div>
+                                <div class="flex justify-between text-xs mb-2">
+                                    <span class="font-semibold text-slate-700">펜 굵기</span>
+                                    <span id="penSizeVal" class="font-mono text-slate-500">5px</span>
+                                </div>
+                                <input type="range" id="penSize" min="2" max="16" value="5" class="w-full cursor-pointer">
+                                <p class="text-[11px] text-slate-400 mt-1.5">기존 획에도 즉시 반영됩니다</p>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-2">펜 잉크 색상</label>
+                                <div class="flex items-center gap-2.5 flex-wrap">
+                                    <button type="button" data-sign-color="#0F172A" title="서명 검정" class="sign-color-preset w-10 h-10 rounded-full bg-[#0F172A] ring-2 ring-offset-2 ring-indigo-600 transition transform active:scale-95"></button>
+                                    <button type="button" data-sign-color="#1D4ED8" title="만년필 블루" class="sign-color-preset w-10 h-10 rounded-full bg-[#1D4ED8] border border-black/10 transition transform active:scale-95"></button>
+                                    <button type="button" data-sign-color="#D92B2B" title="인주 빨강" class="sign-color-preset w-10 h-10 rounded-full bg-[#D92B2B] border border-black/10 transition transform active:scale-95"></button>
+                                    <label class="relative w-10 h-10 rounded-full border border-slate-300 flex items-center justify-center cursor-pointer overflow-hidden bg-gradient-to-tr from-sky-200 via-indigo-300 to-rose-300" title="사용자 지정 색상">
+                                        <input type="color" id="signCustomColor" value="#0F172A" class="opacity-0 absolute inset-0 w-full h-full cursor-pointer">
+                                        <i data-lucide="pipette" class="w-4 h-4 text-slate-800 pointer-events-none"></i>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 여백 자동 자르기(Auto-Crop) 토글 -->
+                        <div class="pt-4 border-t border-slate-100">
+                            <label class="min-h-[54px] flex items-center justify-between p-3 rounded-xl border border-indigo-100 bg-indigo-50/40 hover:bg-indigo-50/70 active:bg-indigo-100 cursor-pointer transition select-none">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-9 h-9 rounded-lg bg-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
+                                        <i data-lucide="crop" class="w-4 h-4"></i>
+                                    </div>
+                                    <div>
+                                        <span class="text-sm font-bold text-slate-800 block leading-tight">여백 자동 자르기 (Auto-Crop)</span>
+                                        <span class="text-[11px] text-slate-500">투명 여백을 픽셀 단위로 딱 맞게 크롭하여 저장</span>
+                                    </div>
+                                </div>
+                                <input type="checkbox" id="signAutoCrop" checked class="w-5 h-5 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500 ml-3 shrink-0">
+                            </label>
+                        </div>
+                    </section>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- 스마트폰/태블릿 전용 하단 고정 액션 바 (최소 44px 터치 타겟) -->
+    <div class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 px-3 pt-2.5 pb-safe shadow-[0_-4px_16px_rgba(0,0,0,0.06)]">
+        <div class="max-w-xl mx-auto grid grid-cols-12 gap-2">
+            <button id="mobileCopyBtn" type="button"
+                class="col-span-5 min-h-[46px] px-3 bg-slate-800 hover:bg-slate-900 active:bg-black text-white font-semibold rounded-xl transition flex items-center justify-center gap-1.5 text-xs sm:text-sm shadow-sm">
+                <i data-lucide="clipboard-copy" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+                <span>이미지 복사</span>
+            </button>
+            <button id="mobileDownloadBtn" type="button"
+                class="col-span-7 min-h-[46px] px-4 bg-red-600 hover:bg-red-700 active:bg-red-800 text-white font-bold rounded-xl shadow-md transition flex items-center justify-center gap-1.5 text-xs sm:text-sm">
+                <i data-lucide="download" class="w-4 h-4 shrink-0"></i>
+                <span id="mobileDownloadLabel">투명 PNG 저장</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- 모바일 클립보드 제한 시 '길게 눌러 이미지 저장/복사' 폴백 모달 -->
+    <div id="fallbackImageModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/70 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-slate-200 space-y-4 animate-fade-in">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                    <i data-lucide="smartphone" class="w-5 h-5 text-indigo-600"></i>
+                    이미지 길게 눌러 복사·저장
+                </h3>
+                <button type="button" id="closeFallbackModalBtn" class="w-9 h-9 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center hover:bg-slate-200">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            
+            <p class="text-xs text-slate-600 leading-relaxed bg-slate-50 p-3 rounded-xl border border-slate-200/80">
+                현재 모바일 브라우저 보안 정책으로 자동 클립보드 복사가 제한됩니다.<br>
+                아래 이미지를 <strong class="text-slate-900">손가락으로 1~2초간 길게 누르면</strong> 나오는 메뉴에서 <strong>[이미지 복사]</strong> 또는 <strong>[사진에 저장]</strong>을 선택하세요!
+            </p>
+
+            <div class="checkerboard-bg rounded-xl border border-slate-300 p-4 flex items-center justify-center min-h-[180px]">
+                <img id="fallbackModalImg" alt="길게 눌러 저장할 이미지" class="max-h-48 max-w-full object-contain select-all">
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 pt-1">
+                <button type="button" id="fallbackDirectDownloadBtn" class="min-h-[44px] bg-slate-900 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5">
+                    <i data-lucide="download" class="w-4 h-4"></i>
+                    <span>파일로 다운로드</span>
+                </button>
+                <button type="button" id="closeFallbackModalBtn2" class="min-h-[44px] bg-slate-100 text-slate-700 text-xs font-bold rounded-xl">
+                    닫기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 토스트 알림 메시지 -->
+    <div id="toastMessage" class="fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 bg-slate-900/95 text-white px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-medium flex items-center gap-2 opacity-0 pointer-events-none transition-all duration-300 z-50 max-w-[92vw]">
+        <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+        <span id="toastText" class="truncate">이미지가 저장되었습니다!</span>
+    </div>
+
+    <script>
+        // Lucide 아이콘 초기화
+        lucide.createIcons();
+
+        // 9종의 한글 도장 서체 정의
+        const FONT_OPTIONS = [
+            { id: 'Nanum Myeongjo', name: '나눔명조', tag: '기본·공문서', weight: '800' },
+            { id: 'Song Myung', name: '송명체', tag: '전통·인장풍', weight: '400' },
+            { id: 'Hahmlet', name: '함렛체', tag: '단정한 명조', weight: '700' },
+            { id: 'Gowun Batang', name: '고운바탕', tag: '부드러운 서체', weight: '700' },
+            { id: 'Noto Serif KR', name: '본명조', tag: '격식·공식문서', weight: '900' },
+            { id: 'East Sea Dokdo', name: '동해독도체', tag: '힘찬 붓글씨', weight: '400' },
+            { id: 'Dokdo', name: '독도체', tag: '거친 낙관풍', weight: '400' },
+            { id: 'Nanum Brush Script', name: '나눔붓글씨', tag: '자연 서예체', weight: '400' },
+            { id: 'Black Han Sans', name: '검은고딕', tag: '굵은 직인·고딕', weight: '400' }
+        ];
+
+        // 전역 상태
+        const state = {
+            appMode: 'stamp', // 'stamp' | 'sign'
+            // 도장 상태
+            name: '홍길동',
+            appendIn: false,
+            layout: 'auto', // 'auto' | 'vertical' | 'horizontal'
+            fontFamily: 'Nanum Myeongjo',
+            fontWeight: '800',
+            fontScale: 100,
+            charSpacing: 90,
+            strokeBold: 1,
+            shape: 'circle', // 'circle' | 'square' | 'oval' | 'none'
+            borderWidth: 14,
+            borderRadius: 24,
+            color: '#D92B2B',
+            textureIntensity: 25,
+            rotation: 0,
+            transparentBg: true,
+            textureSeed: 12345,
+            // 사인 상태
+            signPenType: 'fountain', // 'fountain' | 'brush' | 'marker'
+            signPenSize: 5,
+            signColor: '#0F172A',
+            signShowGuide: true,
+            signAutoCrop: true
+        };
+
+        // DOM 요소 참조
+        const canvas = document.getElementById('stampCanvas');
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        
+        const signPad = document.getElementById('signaturePad');
+        const signCtx = signPad.getContext('2d', { willReadFrequently: true });
+
+        const els = {
+            brandLogoIcon: document.getElementById('brandLogoIcon'),
+            stampControlsContainer: document.getElementById('stampControlsContainer'),
+            signControlsContainer: document.getElementById('signControlsContainer'),
+            rotationControlBox: document.getElementById('rotationControlBox'),
+            mainDownloadBtn: document.getElementById('mainDownloadBtn'),
+            mainDownloadLabel: document.getElementById('mainDownloadLabel'),
+            topDownloadBtn: document.getElementById('topDownloadBtn'),
+            mobileDownloadBtn: document.getElementById('mobileDownloadBtn'),
+            mobileDownloadLabel: document.getElementById('mobileDownloadLabel'),
+            docSimModeBadge: document.getElementById('docSimModeBadge'),
+            // 도장
+            stampName: document.getElementById('stampName'),
+            charCountBadge: document.getElementById('charCountBadge'),
+            appendIn: document.getElementById('appendIn'),
+            fontGrid: document.getElementById('fontGrid'),
+            fontScale: document.getElementById('fontScale'),
+            fontScaleVal: document.getElementById('fontScaleVal'),
+            charSpacing: document.getElementById('charSpacing'),
+            charSpacingVal: document.getElementById('charSpacingVal'),
+            strokeBold: document.getElementById('strokeBold'),
+            strokeBoldVal: document.getElementById('strokeBoldVal'),
+            borderWidth: document.getElementById('borderWidth'),
+            borderWidthVal: document.getElementById('borderWidthVal'),
+            borderRadius: document.getElementById('borderRadius'),
+            borderRadiusVal: document.getElementById('borderRadiusVal'),
+            radiusControlWrapper: document.getElementById('radiusControlWrapper'),
+            customColor: document.getElementById('customColor'),
+            textureIntensity: document.getElementById('textureIntensity'),
+            textureVal: document.getElementById('textureVal'),
+            stampRotation: document.getElementById('stampRotation'),
+            rotationVal: document.getElementById('rotationVal'),
+            // 사인
+            signPlaceholder: document.getElementById('signPlaceholder'),
+            signUndoBtn: document.getElementById('signUndoBtn'),
+            signRedoBtn: document.getElementById('signRedoBtn'),
+            signClearBtn: document.getElementById('signClearBtn'),
+            signGuideToggle: document.getElementById('signGuideToggle'),
+            penSize: document.getElementById('penSize'),
+            penSizeVal: document.getElementById('penSizeVal'),
+            signCustomColor: document.getElementById('signCustomColor'),
+            signAutoCrop: document.getElementById('signAutoCrop'),
+            signPreviewImg: document.getElementById('signPreviewImg'),
+            // 미리보기 및 모달
+            canvasWrapper: document.getElementById('canvasWrapper'),
+            bgBadge: document.getElementById('bgBadge'),
+            docOverlayStamp1: document.getElementById('docOverlayStamp1'),
+            docOverlayStamp2: document.getElementById('docOverlayStamp2'),
+            docPreviewNameText: document.getElementById('docPreviewNameText'),
+            fallbackImageModal: document.getElementById('fallbackImageModal'),
+            fallbackModalImg: document.getElementById('fallbackModalImg'),
+            toastMessage: document.getElementById('toastMessage'),
+            toastText: document.getElementById('toastText')
+        };
+
+        // ==========================================
+        // 1. 모드 전환 (도장 만들기 <-> 사인 만들기)
+        // ==========================================
+        function switchAppMode(mode) {
+            state.appMode = mode;
+
+            if (mode === 'stamp') {
+                document.body.classList.remove('mode-sign');
+            } else {
+                document.body.classList.add('mode-sign');
+            }
+
+            // 상단 및 모바일 탭 UI 동기화
+            document.querySelectorAll('.app-mode-tab').forEach(tab => {
+                const isTarget = tab.dataset.appMode === mode;
+                if (isTarget) {
+                    tab.classList.add('active', 'bg-white', 'shadow-sm', 'font-bold');
+                    tab.classList.remove('text-slate-600', 'font-semibold');
+                    if (mode === 'stamp') {
+                        tab.classList.add('text-red-600');
+                        tab.classList.remove('text-indigo-600');
+                    } else {
+                        tab.classList.add('text-indigo-600');
+                        tab.classList.remove('text-red-600');
+                    }
+                } else {
+                    tab.classList.remove('active', 'bg-white', 'shadow-sm', 'font-bold', 'text-red-600', 'text-indigo-600');
+                    tab.classList.add('text-slate-600', 'font-semibold');
+                }
+            });
+
+            if (mode === 'stamp') {
+                els.stampControlsContainer.classList.remove('hidden');
+                els.signControlsContainer.classList.add('hidden');
+                els.rotationControlBox.classList.remove('hidden');
+
+                canvas.classList.remove('hidden');
+                els.signPreviewImg.classList.add('hidden');
+                els.canvasWrapper.classList.remove('max-w-[340px]', 'sm:max-w-[400px]', 'aspect-[16/10]');
+                els.canvasWrapper.classList.add('max-w-[260px]', 'sm:max-w-[310px]', 'aspect-square');
+
+                // 레드 테마
+                els.brandLogoIcon.textContent = '인';
+                els.brandLogoIcon.className = 'w-9 h-9 rounded-xl bg-red-600 text-white flex items-center justify-center font-serif font-bold text-lg shadow-sm border border-red-700 shrink-0 transition-colors';
+                els.topDownloadBtn.className = 'hidden sm:flex min-h-[44px] bg-red-600 hover:bg-red-700 active:bg-red-800 text-white text-sm font-semibold px-4 rounded-xl shadow-sm transition items-center gap-1.5';
+                els.mainDownloadBtn.className = 'w-full min-h-[48px] py-3 px-5 bg-red-600 hover:bg-red-700 active:bg-red-800 text-white font-bold rounded-xl shadow-md shadow-red-600/20 transition flex items-center justify-center gap-2 text-base';
+                els.mobileDownloadBtn.className = 'col-span-7 min-h-[46px] px-4 bg-red-600 hover:bg-red-700 active:bg-red-800 text-white font-bold rounded-xl shadow-md transition flex items-center justify-center gap-1.5 text-xs sm:text-sm';
+                els.mainDownloadLabel.textContent = '투명 배경 도장 이미지 저장 (PNG)';
+                els.mobileDownloadLabel.textContent = '도장 PNG 저장';
+                els.docSimModeBadge.textContent = '도장 적용 중';
+                els.docSimModeBadge.className = 'text-red-600 font-semibold shrink-0';
+
+                drawStamp();
+            } else {
+                els.stampControlsContainer.classList.add('hidden');
+                els.signControlsContainer.classList.remove('hidden');
+                els.rotationControlBox.classList.add('hidden');
+
+                canvas.classList.add('hidden');
+                els.signPreviewImg.classList.remove('hidden');
+                els.canvasWrapper.classList.remove('max-w-[260px]', 'sm:max-w-[310px]', 'aspect-square');
+                els.canvasWrapper.classList.add('max-w-[340px]', 'sm:max-w-[400px]', 'aspect-[16/10]');
+
+                // 인디고 테마
+                els.brandLogoIcon.textContent = '서';
+                els.brandLogoIcon.className = 'w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-serif font-bold text-lg shadow-sm border border-indigo-700 shrink-0 transition-colors';
+                els.topDownloadBtn.className = 'hidden sm:flex min-h-[44px] bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-sm font-semibold px-4 rounded-xl shadow-sm transition items-center gap-1.5';
+                els.mainDownloadBtn.className = 'w-full min-h-[48px] py-3 px-5 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-bold rounded-xl shadow-md shadow-indigo-600/20 transition flex items-center justify-center gap-2 text-base';
+                els.mobileDownloadBtn.className = 'col-span-7 min-h-[46px] px-4 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-bold rounded-xl shadow-md transition flex items-center justify-center gap-1.5 text-xs sm:text-sm';
+                els.mainDownloadLabel.textContent = '투명 배경 사인 이미지 저장 (PNG)';
+                els.mobileDownloadLabel.textContent = '사인 PNG 저장';
+                els.docSimModeBadge.textContent = '전자서명 적용 중';
+                els.docSimModeBadge.className = 'text-indigo-600 font-semibold shrink-0';
+
+                resizeSignPad();
+                updateSignatureOutputs();
+            }
+            updateBgBadgeText();
+        }
+
+        function updateBgBadgeText() {
+            if (state.appMode === 'stamp') {
+                els.bgBadge.textContent = state.transparentBg ? '500×500px · 투명 PNG' : '500×500px · 흰색 배경 PNG';
+            } else {
+                const cropLabel = state.signAutoCrop ? '여백 자동 맞춤' : '원본 비율';
+                els.bgBadge.textContent = state.transparentBg ? `${cropLabel} · 투명 PNG` : `${cropLabel} · 흰색 배경 PNG`;
+            }
+        }
+
+        // ==========================================
+        // 2. 도장 렌더링 엔진
+        // ==========================================
+        function renderFontCards() {
+            els.fontGrid.innerHTML = '';
+            FONT_OPTIONS.forEach(font => {
+                const isSelected = state.fontFamily === font.id;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = `font-card min-h-[68px] text-left p-2.5 rounded-xl border transition flex flex-col justify-between ${
+                    isSelected 
+                        ? 'border-2 border-red-600 bg-red-50/60 shadow-sm' 
+                        : 'border-slate-200 bg-white hover:border-slate-300 active:bg-slate-50'
+                }`;
+                btn.innerHTML = `
+                    <div class="flex items-center justify-between w-full mb-1 gap-1">
+                        <span class="text-[11px] font-bold truncate ${isSelected ? 'text-red-700' : 'text-slate-700'}">${font.name}</span>
+                        <span class="text-[9px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 shrink-0">${font.tag}</span>
+                    </div>
+                    <div class="text-lg sm:text-xl text-center py-0.5 text-slate-900 truncate w-full" style="font-family: '${font.id}', serif; font-weight: ${font.weight};">
+                        ${state.name || '홍길동'}
+                    </div>
+                `;
+                btn.addEventListener('click', () => {
+                    state.fontFamily = font.id;
+                    state.fontWeight = font.weight;
+                    renderFontCards();
+                    drawStamp();
+                });
+                els.fontGrid.appendChild(btn);
+            });
+        }
+
+        function mulberry32(a) {
+            return function() {
+                var t = a += 0x6D2B79F5;
+                t = Math.imul(t ^ t >>> 15, t | 1);
+                t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+                return ((t ^ t >>> 14) >>> 0) / 4294967296;
+            }
+        }
+
+        function drawRoundedRectPath(context, x, y, width, height, radius) {
+            const r = Math.min(radius, width / 2, height / 2);
+            context.beginPath();
+            context.moveTo(x + r, y);
+            context.arcTo(x + width, y, x + width, y + height, r);
+            context.arcTo(x + width, y + height, x, y + height, r);
+            context.arcTo(x, y + height, x, y, r);
+            context.arcTo(x, y, x + width, y, r);
+            context.closePath();
+        }
+
+        function drawStamp() {
+            const W = canvas.width;
+            const H = canvas.height;
+            const cx = W / 2;
+            const cy = H / 2;
+
+            ctx.clearRect(0, 0, W, H);
+
+            if (!state.transparentBg) {
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fillRect(0, 0, W, H);
+            }
+
+            let rawText = (state.name || '').trim();
+            if (!rawText) rawText = '도장';
+            if (state.appendIn && !rawText.endsWith('인') && rawText.length < 6) {
+                rawText += '인';
+            }
+            const chars = Array.from(rawText);
+            const len = chars.length;
+
+            els.docPreviewNameText.textContent = (state.name || '홍길동').split('').join(' ');
+
+            ctx.save();
+
+            if (state.rotation !== 0) {
+                ctx.translate(cx, cy);
+                ctx.rotate((state.rotation * Math.PI) / 180);
+                ctx.translate(-cx, -cy);
+            }
+
+            ctx.strokeStyle = state.color;
+            ctx.fillStyle = state.color;
+            ctx.lineJoin = 'round';
+            ctx.lineCap = 'round';
+
+            const margin = 36;
+            const bw = state.borderWidth;
+            let innerW = W - margin * 2 - bw;
+            let innerH = H - margin * 2 - bw;
+
+            if (state.shape === 'circle') {
+                const radius = (W - margin * 2 - bw) / 2;
+                ctx.lineWidth = bw;
+                ctx.beginPath();
+                ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+                ctx.stroke();
+                innerW = radius * 1.48;
+                innerH = radius * 1.48;
+            } else if (state.shape === 'square') {
+                const size = W - margin * 2 - bw;
+                const start = (W - size) / 2;
+                ctx.lineWidth = bw;
+                drawRoundedRectPath(ctx, start, start, size, size, state.borderRadius);
+                ctx.stroke();
+                innerW = size * 0.80;
+                innerH = size * 0.80;
+            } else if (state.shape === 'oval') {
+                const rx = (W - margin * 2 - bw) * 0.34;
+                const ry = (H - margin * 2 - bw) * 0.48;
+                ctx.lineWidth = bw;
+                ctx.beginPath();
+                ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+                ctx.stroke();
+                innerW = rx * 1.55;
+                innerH = ry * 1.62;
+            } else if (state.shape === 'none') {
+                innerW = W * 0.76;
+                innerH = H * 0.76;
+            }
+
+            const scaleFactor = state.fontScale / 100;
+            const spacingFactor = state.charSpacing / 100;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            const isScriptFont = ['East Sea Dokdo', 'Dokdo', 'Nanum Brush Script'].includes(state.fontFamily);
+            const fontVisualBoost = isScriptFont ? 1.24 : 1.0;
+
+            let mode = state.layout;
+            if (mode === 'auto') {
+                if (state.shape === 'oval') {
+                    mode = 'vertical';
+                } else if (len === 4) {
+                    mode = 'grid2x2';
+                } else if (len >= 5) {
+                    mode = 'grid3x2';
+                } else {
+                    mode = 'vertical';
+                }
+            }
+
+            function drawGlyph(char, x, y, fontSize) {
+                ctx.font = `${state.fontWeight} ${Math.round(fontSize)}px "${state.fontFamily}", serif`;
+                const yOffset = fontSize * 0.04;
+                if (state.strokeBold > 0) {
+                    ctx.lineWidth = (fontSize * 0.012) * state.strokeBold;
+                    ctx.strokeText(char, x, y + yOffset);
+                }
+                ctx.fillText(char, x, y + yOffset);
+            }
+
+            if (mode === 'grid2x2' && len === 4) {
+                // 전통 한국 도장 2x2 격자 (우상 -> 우하 -> 좌상 -> 좌하)
+                const cellW = innerW / 2;
+                const cellH = innerH / 2;
+                const fontSize = Math.min(cellW, cellH) * 0.88 * scaleFactor * fontVisualBoost;
+                const offsetX = cellW * 0.52 * spacingFactor;
+                const offsetY = cellH * 0.52 * spacingFactor;
+
+                drawGlyph(chars[0], cx + offsetX, cy - offsetY, fontSize);
+                drawGlyph(chars[1], cx + offsetX, cy + offsetY, fontSize);
+                drawGlyph(chars[2], cx - offsetX, cy - offsetY, fontSize);
+                drawGlyph(chars[3], cx - offsetX, cy + offsetY, fontSize);
+
+            } else if (mode === 'grid3x2' && len >= 5) {
+                const cols = 2;
+                const rows = Math.ceil(len / 2);
+                const cellW = innerW / cols;
+                const cellH = innerH / rows;
+                const fontSize = Math.min(cellW, cellH) * 0.85 * scaleFactor * fontVisualBoost;
+                const offsetX = cellW * 0.50 * spacingFactor;
+                const adjustedInnerH = innerH * spacingFactor;
+
+                for (let i = 0; i < len; i++) {
+                    const colIdx = Math.floor(i / rows);
+                    const rowIdx = i % rows;
+                    const x = colIdx === 0 ? cx + offsetX : cx - offsetX;
+                    const y = cy - adjustedInnerH / 2 + (adjustedInnerH / rows) * (rowIdx + 0.5);
+                    drawGlyph(chars[i], x, y, fontSize);
+                }
+
+            } else if (mode === 'horizontal') {
+                const stepX = innerW / Math.max(len, 1);
+                const maxSingleSize = state.shape === 'oval' ? innerW * 0.85 : innerH * 0.68;
+                const fontSize = Math.min(stepX * 0.92, maxSingleSize) * scaleFactor * fontVisualBoost;
+
+                if (len === 1) {
+                    drawGlyph(chars[0], cx, cy, fontSize);
+                } else {
+                    const totalSpan = stepX * (len - 1) * spacingFactor;
+                    const startX = cx - totalSpan / 2;
+                    const interval = totalSpan / (len - 1);
+                    chars.forEach((ch, idx) => {
+                        drawGlyph(ch, startX + interval * idx, cy, fontSize);
+                    });
+                }
+
+            } else {
+                const stepY = innerH / Math.max(len, 1);
+                const maxSingleSize = innerW * 0.82;
+                const fontSize = Math.min(stepY * 0.92, maxSingleSize) * scaleFactor * fontVisualBoost;
+
+                if (len === 1) {
+                    drawGlyph(chars[0], cx, cy, fontSize * 1.15);
+                } else {
+                    const totalSpan = stepY * (len - 1) * spacingFactor;
+                    const startY = cy - totalSpan / 2;
+                    const interval = totalSpan / (len - 1);
+                    chars.forEach((ch, idx) => {
+                        drawGlyph(ch, cx, startY + interval * idx, fontSize);
+                    });
+                }
+            }
+
+            ctx.restore();
+
+            if (state.textureIntensity > 0) {
+                applyStampTexture(W, H, state.textureIntensity);
+            }
+
+            if (state.appMode === 'stamp') {
+                const dataUrl = canvas.toDataURL('image/png');
+                els.docOverlayStamp1.src = dataUrl;
+                els.docOverlayStamp2.src = dataUrl;
+            }
+        }
+
+        function applyStampTexture(width, height, intensity) {
+            const imgData = ctx.getImageData(0, 0, width, height);
+            const data = imgData.data;
+            const rand = mulberry32(state.textureSeed);
+            const threshold = (intensity / 100) * 0.58;
+
+            for (let y = 0; y < height; y += 2) {
+                for (let x = 0; x < width; x += 2) {
+                    const r = rand();
+                    if (r < threshold) {
+                        const alphaFactor = r < threshold * 0.35 ? 0.14 : 0.54;
+                        for (let dy = 0; dy < 2 && y + dy < height; dy++) {
+                            for (let dx = 0; dx < 2 && x + dx < width; dx++) {
+                                const idx = ((y + dy) * width + (x + dx)) * 4;
+                                if (data[idx + 3] > 0) {
+                                    if (!state.transparentBg && data[idx] > 245 && data[idx + 1] > 245 && data[idx + 2] > 245) {
+                                        continue;
+                                    }
+                                    if (state.transparentBg) {
+                                        data[idx + 3] = Math.floor(data[idx + 3] * alphaFactor);
+                                    } else {
+                                        data[idx] = Math.floor(data[idx] * alphaFactor + 255 * (1 - alphaFactor));
+                                        data[idx + 1] = Math.floor(data[idx + 1] * alphaFactor + 255 * (1 - alphaFactor));
+                                        data[idx + 2] = Math.floor(data[idx + 2] * alphaFactor + 255 * (1 - alphaFactor));
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            ctx.putImageData(imgData, 0, 0);
+        }
+
+        // ==========================================
+        // 3. 고해상도 벡터 스트로크 서명 엔진
+        // ==========================================
+        let signStrokes = [];      // 완료된 벡터 획: [{ points: [{x, y, time, pressure}], penType, penSize, color }]
+        let signRedoStack = [];    // Redo 스택
+        let currentStroke = null;
+        let isDrawingSign = false;
+
+        // 논리 좌표계(800x450)로 저장하므로 모바일 가로/세로 회전 시에도 획이 전혀 깨지지 않고 리드로우됨
+        const SIGN_LOGICAL_W = 800;
+        const SIGN_LOGICAL_H = 450;
+
+        function resizeSignPad() {
+            const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+            signPad.width = SIGN_LOGICAL_W * dpr;
+            signPad.height = SIGN_LOGICAL_H * dpr;
+            signCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            renderSignPad();
+        }
+
+        function getSignPoint(e) {
+            const rect = signPad.getBoundingClientRect();
+            const scaleX = SIGN_LOGICAL_W / Math.max(rect.width, 1);
+            const scaleY = SIGN_LOGICAL_H / Math.max(rect.height, 1);
+            return {
+                x: (e.clientX - rect.left) * scaleX,
+                y: (e.clientY - rect.top) * scaleY,
+                time: performance.now(),
+                pressure: e.pressure && e.pressure > 0 && e.pressure !== 0.5 ? e.pressure : null
+            };
+        }
+
+        function calcSegmentWidth(p1, p2, baseSize, penType) {
+            if (penType === 'marker') {
+                return baseSize * 1.15; // 네임펜: 일정 굵기
+            }
+
+            const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+            const dt = Math.max(p2.time - p1.time, 1);
+            const velocity = dist / dt;
+
+            // 캘리 붓펜은 강약 대비를 극대화하고, 만년필은 자연스러운 강약 표현
+            const minRatio = penType === 'brush' ? 0.25 : 0.42;
+            const maxRatio = penType === 'brush' ? 2.05 : 1.45;
+            const speedNorm = Math.min(velocity / 2.2, 1);
+            let widthFactor = maxRatio - speedNorm * (maxRatio - minRatio);
+
+            if (p2.pressure !== null) {
+                const pressureFactor = 0.35 + p2.pressure * 1.4;
+                widthFactor = widthFactor * 0.5 + pressureFactor * 0.5;
+            }
+
+            return Math.max(1.2, baseSize * widthFactor);
+        }
+
+        function drawSingleStroke(targetCtx, stroke) {
+            const pts = stroke.points;
+            if (!pts || pts.length === 0) return;
+
+            targetCtx.save();
+            targetCtx.fillStyle = stroke.color;
+            targetCtx.strokeStyle = stroke.color;
+            targetCtx.lineCap = 'round';
+            targetCtx.lineJoin = 'round';
+
+            if (pts.length === 1) {
+                const r = (stroke.penType === 'brush' ? stroke.penSize * 1.25 : stroke.penSize) / 2;
+                targetCtx.beginPath();
+                targetCtx.arc(pts[0].x, pts[0].y, Math.max(1.5, r), 0, Math.PI * 2);
+                targetCtx.fill();
+                targetCtx.restore();
+                return;
+            }
+
+            const widths = [stroke.penSize * (stroke.penType === 'brush' ? 1.15 : 0.9)];
+            for (let i = 1; i < pts.length; i++) {
+                const rawW = calcSegmentWidth(pts[i - 1], pts[i], stroke.penSize, stroke.penType);
+                const smoothedW = widths[i - 1] * 0.65 + rawW * 0.35;
+                widths.push(smoothedW);
+            }
+
+            for (let i = 1; i < pts.length; i++) {
+                const p0 = pts[i - 1];
+                const p1 = pts[i];
+                const w0 = widths[i - 1];
+                const w1 = widths[i];
+
+                const midX = (p0.x + p1.x) / 2;
+                const midY = (p0.y + p1.y) / 2;
+                const prevMidX = i === 1 ? p0.x : (pts[i - 2].x + p0.x) / 2;
+                const prevMidY = i === 1 ? p0.y : (pts[i - 2].y + p0.y) / 2;
+
+                const segDist = Math.hypot(midX - prevMidX, midY - prevMidY);
+                const steps = Math.max(Math.ceil(segDist / 1.5), 1);
+
+                for (let s = 0; s <= steps; s++) {
+                    const t = s / steps;
+                    const invT = 1 - t;
+                    const bx = invT * invT * prevMidX + 2 * invT * t * p0.x + t * t * midX;
+                    const by = invT * invT * prevMidY + 2 * invT * t * p0.y + t * t * midY;
+                    const bw = w0 + (w1 - w0) * t;
+
+                    targetCtx.beginPath();
+                    targetCtx.arc(bx, by, bw / 2, 0, Math.PI * 2);
+                    targetCtx.fill();
+                }
+            }
+
+            targetCtx.restore();
+        }
+
+        function renderSignPad() {
+            signCtx.clearRect(0, 0, SIGN_LOGICAL_W, SIGN_LOGICAL_H);
+
+            // 가이드선 그리기 (출력물에는 제외)
+            if (state.signShowGuide) {
+                signCtx.save();
+                signCtx.strokeStyle = '#e2e8f0';
+                signCtx.lineWidth = 1.5;
+                signCtx.setLineDash([6, 6]);
+
+                signCtx.beginPath();
+                signCtx.moveTo(40, SIGN_LOGICAL_H * 0.5);
+                signCtx.lineTo(SIGN_LOGICAL_W - 40, SIGN_LOGICAL_H * 0.5);
+                signCtx.moveTo(40, SIGN_LOGICAL_H * 0.74);
+                signCtx.lineTo(SIGN_LOGICAL_W - 40, SIGN_LOGICAL_H * 0.74);
+                signCtx.moveTo(SIGN_LOGICAL_W * 0.5, 35);
+                signCtx.lineTo(SIGN_LOGICAL_W * 0.5, SIGN_LOGICAL_H - 35);
+                signCtx.stroke();
+
+                signCtx.setLineDash([]);
+                signCtx.fillStyle = '#cbd5e1';
+                signCtx.font = '600 13px "Noto Sans KR", sans-serif';
+                signCtx.fillText('서명 기준선 (SIGN HERE)', 44, SIGN_LOGICAL_H * 0.74 - 8);
+                signCtx.restore();
+            }
+
+            signStrokes.forEach(stroke => drawSingleStroke(signCtx, stroke));
+            if (currentStroke) {
+                drawSingleStroke(signCtx, currentStroke);
+            }
+
+            const hasContent = signStrokes.length > 0 || currentStroke !== null;
+            els.signPlaceholder.style.opacity = hasContent ? '0' : '1';
+            els.signUndoBtn.disabled = signStrokes.length === 0;
+            els.signRedoBtn.disabled = signRedoStack.length === 0;
+        }
+
+        function generateExportSignatureCanvas() {
+            const rawCanvas = document.createElement('canvas');
+            rawCanvas.width = SIGN_LOGICAL_W * 2;
+            rawCanvas.height = SIGN_LOGICAL_H * 2;
+            const rCtx = rawCanvas.getContext('2d');
+            rCtx.scale(2, 2);
+
+            signStrokes.forEach(stroke => drawSingleStroke(rCtx, stroke));
+
+            if (signStrokes.length === 0) {
+                if (!state.transparentBg) {
+                    rCtx.fillStyle = '#FFFFFF';
+                    rCtx.fillRect(0, 0, SIGN_LOGICAL_W, SIGN_LOGICAL_H);
+                }
+                return rawCanvas;
+            }
+
+            if (!state.signAutoCrop) {
+                if (!state.transparentBg) {
+                    const bgCanvas = document.createElement('canvas');
+                    bgCanvas.width = rawCanvas.width;
+                    bgCanvas.height = rawCanvas.height;
+                    const bCtx = bgCanvas.getContext('2d');
+                    bCtx.fillStyle = '#FFFFFF';
+                    bCtx.fillRect(0, 0, bgCanvas.width, bgCanvas.height);
+                    bCtx.drawImage(rawCanvas, 0, 0);
+                    return bgCanvas;
+                }
+                return rawCanvas;
+            }
+
+            const w = rawCanvas.width;
+            const h = rawCanvas.height;
+            const imgData = rCtx.getImageData(0, 0, w, h).data;
+
+            let minX = w, minY = h, maxX = 0, maxY = 0;
+            let found = false;
+
+            for (let y = 0; y < h; y++) {
+                for (let x = 0; x < w; x++) {
+                    const alpha = imgData[(y * w + x) * 4 + 3];
+                    if (alpha > 10) {
+                        if (x < minX) minX = x;
+                        if (x > maxX) maxX = x;
+                        if (y < minY) minY = y;
+                        if (y > maxY) maxY = y;
+                        found = true;
+                    }
+                }
+            }
+
+            if (!found) return rawCanvas;
+
+            const pad = 32;
+            const cropX = Math.max(0, minX - pad);
+            const cropY = Math.max(0, minY - pad);
+            const cropW = Math.min(w - cropX, (maxX - minX) + pad * 2);
+            const cropH = Math.min(h - cropY, (maxY - minY) + pad * 2);
+
+            const croppedCanvas = document.createElement('canvas');
+            croppedCanvas.width = Math.max(cropW, 40);
+            croppedCanvas.height = Math.max(cropH, 40);
+            const cCtx = croppedCanvas.getContext('2d');
+
+            if (!state.transparentBg) {
+                cCtx.fillStyle = '#FFFFFF';
+                cCtx.fillRect(0, 0, croppedCanvas.width, croppedCanvas.height);
+            }
+
+            cCtx.drawImage(rawCanvas, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
+            return croppedCanvas;
+        }
+
+        function updateSignatureOutputs() {
+            if (state.appMode !== 'sign') return;
+            const exportCanvas = generateExportSignatureCanvas();
+            const dataUrl = exportCanvas.toDataURL('image/png');
+            els.signPreviewImg.src = dataUrl;
+            els.docOverlayStamp1.src = dataUrl;
+            els.docOverlayStamp2.src = dataUrl;
+        }
+
+        // ==========================================
+        // 4. 다운로드 & 클립보드 복사 (모바일 폴백 포함)
+        // ==========================================
+        function getActiveExportCanvas() {
+            return state.appMode === 'stamp' ? canvas : generateExportSignatureCanvas();
+        }
+
+        function getTodayYYYYMMDD() {
+            const now = new Date();
+            const yyyy = now.getFullYear();
+            const mm = String(now.getMonth() + 1).padStart(2, '0');
+            const dd = String(now.getDate()).padStart(2, '0');
+            return `${yyyy}${mm}${dd}`;
+        }
+
+        function getExportFileName() {
+            if (state.appMode === 'stamp') {
+                const safeName = (state.name || '홍길동').trim().replace(/[\\/:*?"<>|]/g, '') || '홍길동';
+                const suffix = state.appendIn && !safeName.endsWith('인') ? '인' : '';
+                return `도장_${safeName}${suffix}.png`;
+            } else {
+                return `사인_${getTodayYYYYMMDD()}.png`;
+            }
+        }
+
+        function downloadActivePNG() {
+            if (state.appMode === 'sign' && signStrokes.length === 0) {
+                showToast('먼저 서명 패드에 사인을 그려주세요!');
+                return;
+            }
+
+            const targetCanvas = getActiveExportCanvas();
+            const fileName = getExportFileName();
+
+            const link = document.createElement('a');
+            link.download = fileName;
+            link.href = targetCanvas.toDataURL('image/png');
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+
+            showToast(`'${fileName}' 파일이 저장되었습니다.`);
+        }
+
+        async function copyImageToClipboard() {
+            if (state.appMode === 'sign' && signStrokes.length === 0) {
+                showToast('먼저 서명 패드에 사인을 그려주세요!');
+                return;
+            }
+
+            const targetCanvas = getActiveExportCanvas();
+            try {
+                if (!navigator.clipboard || !window.ClipboardItem) {
+                    throw new Error('Clipboard API 미지원');
+                }
+                const blob = await new Promise(resolve => targetCanvas.toBlob(resolve, 'image/png'));
+                await navigator.clipboard.write([
+                    new ClipboardItem({ 'image/png': blob })
+                ]);
+                showToast('클립보드에 복사되었습니다! 문서에서 붙여넣으세요.');
+            } catch (err) {
+                // 모바일 브라우저 등 클립보드 복사 제한 환경: '길게 눌러 저장/복사' 모달 표시
+                els.fallbackModalImg.src = targetCanvas.toDataURL('image/png');
+                els.fallbackImageModal.classList.remove('hidden');
+                els.fallbackImageModal.classList.add('flex');
+            }
+        }
+
+        function closeFallbackModal() {
+            els.fallbackImageModal.classList.add('hidden');
+            els.fallbackImageModal.classList.remove('flex');
+        }
+
+        let toastTimer = null;
+        function showToast(msg) {
+            els.toastText.textContent = msg;
+            els.toastMessage.classList.remove('opacity-0', 'translate-y-2');
+            els.toastMessage.classList.add('opacity-100', 'translate-y-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                els.toastMessage.classList.remove('opacity-100', 'translate-y-0');
+                els.toastMessage.classList.add('opacity-0', 'translate-y-2');
+            }, 3000);
+        }
+
+        // ==========================================
+        // 5. 이벤트 리스너 바인딩
+        // ==========================================
+        function bindEvents() {
+            // 모드 전환 탭
+            document.querySelectorAll('.app-mode-tab').forEach(tab => {
+                tab.addEventListener('click', () => {
+                    switchAppMode(tab.dataset.appMode);
+                });
+            });
+
+            // --- 도장 이벤트 ---
+            els.stampName.addEventListener('input', (e) => {
+                state.name = e.target.value;
+                els.charCountBadge.textContent = `${Array.from(state.name.trim()).length}자`;
+                renderFontCards();
+                drawStamp();
+            });
+
+            els.appendIn.addEventListener('change', (e) => {
+                state.appendIn = e.target.checked;
+                drawStamp();
+            });
+
+            document.querySelectorAll('.layout-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.layout-btn').forEach(b => {
+                        b.classList.remove('active', 'border-2', 'border-red-600', 'bg-red-50/60', 'text-red-700');
+                        b.classList.add('border', 'border-slate-200', 'bg-white', 'text-slate-700');
+                    });
+                    btn.classList.remove('border', 'border-slate-200', 'bg-white', 'text-slate-700');
+                    btn.classList.add('active', 'border-2', 'border-red-600', 'bg-red-50/60', 'text-red-700');
+                    state.layout = btn.dataset.layout;
+                    drawStamp();
+                });
+            });
+
+            document.querySelectorAll('.shape-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.shape-btn').forEach(b => {
+                        b.classList.remove('active', 'border-2', 'border-red-600', 'bg-red-50/60', 'text-red-700');
+                        b.classList.add('border', 'border-slate-200', 'bg-white', 'text-slate-700');
+                    });
+                    btn.classList.remove('border', 'border-slate-200', 'bg-white', 'text-slate-700');
+                    btn.classList.add('active', 'border-2', 'border-red-600', 'bg-red-50/60', 'text-red-700');
+                    
+                    state.shape = btn.dataset.shape;
+                    if (state.shape === 'square') {
+                        els.radiusControlWrapper.classList.remove('opacity-40', 'pointer-events-none');
+                    } else {
+                        els.radiusControlWrapper.classList.add('opacity-40', 'pointer-events-none');
+                    }
+                    drawStamp();
+                });
+            });
+
+            els.fontScale.addEventListener('input', (e) => {
+                state.fontScale = parseInt(e.target.value, 10);
+                els.fontScaleVal.textContent = `${state.fontScale}%`;
+                drawStamp();
+            });
+
+            els.charSpacing.addEventListener('input', (e) => {
+                state.charSpacing = parseInt(e.target.value, 10);
+                els.charSpacingVal.textContent = `${state.charSpacing}%`;
+                drawStamp();
+            });
+
+            els.strokeBold.addEventListener('input', (e) => {
+                state.strokeBold = parseInt(e.target.value, 10);
+                const labels = ['얇게', '보통', '약간 굵게', '굵게', '매우 굵게', '특굵게', '최대'];
+                els.strokeBoldVal.textContent = labels[state.strokeBold] || '보통';
+                drawStamp();
+            });
+
+            els.borderWidth.addEventListener('input', (e) => {
+                state.borderWidth = parseInt(e.target.value, 10);
+                els.borderWidthVal.textContent = `${state.borderWidth}px`;
+                drawStamp();
+            });
+
+            els.borderRadius.addEventListener('input', (e) => {
+                state.borderRadius = parseInt(e.target.value, 10);
+                els.borderRadiusVal.textContent = `${state.borderRadius}px`;
+                drawStamp();
+            });
+
+            els.textureIntensity.addEventListener('input', (e) => {
+                state.textureIntensity = parseInt(e.target.value, 10);
+                els.textureVal.textContent = `${state.textureIntensity}%`;
+                drawStamp();
+            });
+
+            document.getElementById('refreshTextureBtn').addEventListener('click', () => {
+                state.textureSeed = Math.floor(Math.random() * 999999);
+                drawStamp();
+                showToast('인주 질감 패턴을 새롭게 찍었습니다.');
+            });
+
+            els.stampRotation.addEventListener('input', (e) => {
+                state.rotation = parseInt(e.target.value, 10);
+                els.rotationVal.textContent = `${state.rotation}°`;
+                drawStamp();
+            });
+
+            document.querySelectorAll('.color-preset').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.color-preset').forEach(b => {
+                        b.classList.remove('ring-2', 'ring-offset-2', 'ring-red-600');
+                    });
+                    btn.classList.add('ring-2', 'ring-offset-2', 'ring-red-600');
+                    state.color = btn.dataset.color;
+                    els.customColor.value = state.color;
+                    drawStamp();
+                });
+            });
+
+            els.customColor.addEventListener('input', (e) => {
+                document.querySelectorAll('.color-preset').forEach(b => {
+                    b.classList.remove('ring-2', 'ring-offset-2', 'ring-red-600');
+                });
+                state.color = e.target.value;
+                drawStamp();
+            });
+
+            // --- 사인 패드 Pointer 이벤트 ---
+            signPad.addEventListener('pointerdown', (e) => {
+                if (e.button !== 0 && e.pointerType === 'mouse') return;
+                signPad.setPointerCapture(e.pointerId);
+                isDrawingSign = true;
+                const pt = getSignPoint(e);
+                currentStroke = {
+                    points: [pt],
+                    penType: state.signPenType,
+                    penSize: state.signPenSize,
+                    color: state.signColor
+                };
+                renderSignPad();
+            });
+
+            signPad.addEventListener('pointermove', (e) => {
+                if (!isDrawingSign || !currentStroke) return;
+                const pt = getSignPoint(e);
+                const lastPt = currentStroke.points[currentStroke.points.length - 1];
+                if (Math.hypot(pt.x - lastPt.x, pt.y - lastPt.y) >= 0.8) {
+                    currentStroke.points.push(pt);
+                    renderSignPad();
+                }
+            });
+
+            function finishSignStroke() {
+                if (!isDrawingSign) return;
+                isDrawingSign = false;
+                if (currentStroke && currentStroke.points.length > 0) {
+                    signStrokes.push(currentStroke);
+                    signRedoStack = [];
+                }
+                currentStroke = null;
+                renderSignPad();
+                updateSignatureOutputs();
+            }
+
+            signPad.addEventListener('pointerup', finishSignStroke);
+            signPad.addEventListener('pointercancel', finishSignStroke);
+
+            // Undo / Redo / Clear
+            els.signUndoBtn.addEventListener('click', () => {
+                if (signStrokes.length === 0) return;
+                signRedoStack.push(signStrokes.pop());
+                renderSignPad();
+                updateSignatureOutputs();
+            });
+
+            els.signRedoBtn.addEventListener('click', () => {
+                if (signRedoStack.length === 0) return;
+                signStrokes.push(signRedoStack.pop());
+                renderSignPad();
+                updateSignatureOutputs();
+            });
+
+            els.signClearBtn.addEventListener('click', () => {
+                if (signStrokes.length === 0) return;
+                signStrokes = [];
+                signRedoStack = [];
+                renderSignPad();
+                updateSignatureOutputs();
+                showToast('서명 패드를 모두 지웠습니다.');
+            });
+
+            window.addEventListener('keydown', (e) => {
+                if (state.appMode !== 'sign') return;
+                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+                    e.preventDefault();
+                    if (e.shiftKey) els.signRedoBtn.click();
+                    else els.signUndoBtn.click();
+                } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+                    e.preventDefault();
+                    els.signRedoBtn.click();
+                }
+            });
+
+            els.signGuideToggle.addEventListener('change', (e) => {
+                state.signShowGuide = e.target.checked;
+                renderSignPad();
+            });
+
+            document.querySelectorAll('.pen-type-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.pen-type-btn').forEach(b => {
+                        b.classList.remove('active', 'border-2', 'border-indigo-600', 'bg-indigo-50/60', 'text-indigo-700');
+                        b.classList.add('border', 'border-slate-200', 'bg-white', 'text-slate-700');
+                    });
+                    btn.classList.remove('border', 'border-slate-200', 'bg-white', 'text-slate-700');
+                    btn.classList.add('active', 'border-2', 'border-indigo-600', 'bg-indigo-50/60', 'text-indigo-700');
+                    
+                    state.signPenType = btn.dataset.pen;
+                    signStrokes.forEach(s => s.penType = state.signPenType);
+                    renderSignPad();
+                    updateSignatureOutputs();
+                });
+            });
+
+            els.penSize.addEventListener('input', (e) => {
+                state.signPenSize = parseInt(e.target.value, 10);
+                els.penSizeVal.textContent = `${state.signPenSize}px`;
+                signStrokes.forEach(s => s.penSize = state.signPenSize);
+                renderSignPad();
+                updateSignatureOutputs();
+            });
+
+            document.querySelectorAll('.sign-color-preset').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.sign-color-preset').forEach(b => {
+                        b.classList.remove('ring-2', 'ring-offset-2', 'ring-indigo-600');
+                    });
+                    btn.classList.add('ring-2', 'ring-offset-2', 'ring-indigo-600');
+                    state.signColor = btn.dataset.signColor;
+                    els.signCustomColor.value = state.signColor;
+                    signStrokes.forEach(s => s.color = state.signColor);
+                    renderSignPad();
+                    updateSignatureOutputs();
+                });
+            });
+
+            els.signCustomColor.addEventListener('input', (e) => {
+                document.querySelectorAll('.sign-color-preset').forEach(b => {
+                    b.classList.remove('ring-2', 'ring-offset-2', 'ring-indigo-600');
+                });
+                state.signColor = e.target.value;
+                signStrokes.forEach(s => s.color = state.signColor);
+                renderSignPad();
+                updateSignatureOutputs();
+            });
+
+            els.signAutoCrop.addEventListener('change', (e) => {
+                state.signAutoCrop = e.target.checked;
+                updateBgBadgeText();
+                updateSignatureOutputs();
+            });
+
+            // --- 공통 미리보기, 다운로드, 복사 & 폴백 모달 ---
+            const modeStampBtn = document.getElementById('modeStampBtn');
+            const modeDocBtn = document.getElementById('modeDocBtn');
+            const stampPreviewArea = document.getElementById('stampPreviewArea');
+            const docPreviewArea = document.getElementById('docPreviewArea');
+
+            modeStampBtn.addEventListener('click', () => {
+                modeStampBtn.className = 'min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm transition';
+                modeDocBtn.className = 'min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition flex items-center gap-1';
+                stampPreviewArea.classList.remove('hidden');
+                docPreviewArea.classList.add('hidden');
+            });
+
+            modeDocBtn.addEventListener('click', () => {
+                modeDocBtn.className = 'min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm transition flex items-center gap-1';
+                modeStampBtn.className = 'min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+                docPreviewArea.classList.remove('hidden');
+                stampPreviewArea.classList.add('hidden');
+            });
+
+            const bgTransparentBtn = document.getElementById('bgTransparentBtn');
+            const bgWhiteBtn = document.getElementById('bgWhiteBtn');
+
+            bgTransparentBtn.addEventListener('click', () => {
+                state.transparentBg = true;
+                bgTransparentBtn.className = 'min-h-[38px] px-2.5 py-1 rounded-lg border border-red-600 bg-red-50 text-red-700 font-bold transition';
+                bgWhiteBtn.className = 'min-h-[38px] px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-600 font-medium hover:bg-slate-50 transition';
+                els.canvasWrapper.classList.add('checkerboard-bg');
+                els.canvasWrapper.classList.remove('bg-white');
+                updateBgBadgeText();
+                drawStamp();
+                updateSignatureOutputs();
+            });
+
+            bgWhiteBtn.addEventListener('click', () => {
+                state.transparentBg = false;
+                bgWhiteBtn.className = 'min-h-[38px] px-2.5 py-1 rounded-lg border border-red-600 bg-red-50 text-red-700 font-bold transition';
+                bgTransparentBtn.className = 'min-h-[38px] px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-600 font-medium hover:bg-slate-50 transition';
+                els.canvasWrapper.classList.remove('checkerboard-bg');
+                els.canvasWrapper.classList.add('bg-white');
+                updateBgBadgeText();
+                drawStamp();
+                updateSignatureOutputs();
+            });
+
+            // 데스크톱 & 모바일 다운로드/복사 버튼 모두 연결
+            els.mainDownloadBtn.addEventListener('click', downloadActivePNG);
+            els.topDownloadBtn.addEventListener('click', downloadActivePNG);
+            els.mobileDownloadBtn.addEventListener('click', downloadActivePNG);
+
+            document.getElementById('copyClipboardBtn').addEventListener('click', copyImageToClipboard);
+            document.getElementById('mobileCopyBtn').addEventListener('click', copyImageToClipboard);
+
+            // 폴백 모달 닫기 및 다운로드
+            document.getElementById('closeFallbackModalBtn').addEventListener('click', closeFallbackModal);
+            document.getElementById('closeFallbackModalBtn2').addEventListener('click', closeFallbackModal);
+            document.getElementById('fallbackDirectDownloadBtn').addEventListener('click', () => {
+                closeFallbackModal();
+                downloadActivePNG();
+            });
+            els.fallbackImageModal.addEventListener('click', (e) => {
+                if (e.target === els.fallbackImageModal) closeFallbackModal();
+            });
+
+            // 초기화 버튼
+            document.getElementById('resetBtn').addEventListener('click', () => {
+                if (state.appMode === 'stamp') {
+                    state.name = '홍길동';
+                    state.appendIn = false;
+                    state.layout = 'auto';
+                    state.fontFamily = 'Nanum Myeongjo';
+                    state.fontWeight = '800';
+                    state.fontScale = 100;
+                    state.charSpacing = 90;
+                    state.strokeBold = 1;
+                    state.shape = 'circle';
+                    state.borderWidth = 14;
+                    state.borderRadius = 24;
+                    state.color = '#D92B2B';
+                    state.textureIntensity = 25;
+                    state.rotation = 0;
+
+                    els.stampName.value = '홍길동';
+                    els.charCountBadge.textContent = '3자';
+                    els.appendIn.checked = false;
+                    els.fontScale.value = 100;
+                    els.fontScaleVal.textContent = '100%';
+                    els.charSpacing.value = 90;
+                    els.charSpacingVal.textContent = '90%';
+                    els.strokeBold.value = 1;
+                    els.strokeBoldVal.textContent = '보통';
+                    els.borderWidth.value = 14;
+                    els.borderWidthVal.textContent = '14px';
+                    els.borderRadius.value = 24;
+                    els.borderRadiusVal.textContent = '24px';
+                    els.textureIntensity.value = 25;
+                    els.textureVal.textContent = '25%';
+                    els.stampRotation.value = 0;
+                    els.rotationVal.textContent = '0°';
+                    els.customColor.value = '#D92B2B';
+
+                    document.querySelector('.layout-btn[data-layout="auto"]').click();
+                    document.querySelector('.shape-btn[data-shape="circle"]').click();
+                    document.querySelector('.color-preset[data-color="#D92B2B"]').click();
+
+                    renderFontCards();
+                    drawStamp();
+                    showToast('도장 설정이 기본값으로 초기화되었습니다.');
+                } else {
+                    signStrokes = [];
+                    signRedoStack = [];
+                    state.signPenType = 'fountain';
+                    state.signPenSize = 5;
+                    state.signColor = '#0F172A';
+                    state.signShowGuide = true;
+                    state.signAutoCrop = true;
+
+                    els.penSize.value = 5;
+                    els.penSizeVal.textContent = '5px';
+                    els.signCustomColor.value = '#0F172A';
+                    els.signGuideToggle.checked = true;
+                    els.signAutoCrop.checked = true;
+
+                    document.querySelector('.pen-type-btn[data-pen="fountain"]').click();
+                    document.querySelector('.sign-color-preset[data-sign-color="#0F172A"]').click();
+
+                    renderSignPad();
+                    updateSignatureOutputs();
+                    showToast('서명 패드가 초기화되었습니다.');
+                }
+            });
+
+            // 모바일 가로/세로 회전 및 창 크기 변경 시 레티나 리드로우 유지
+            window.addEventListener('resize', () => {
+                if (state.appMode === 'sign') {
+                    resizeSignPad();
+                }
+            });
+        }
+
+        // 초기 실행
+        window.addEventListener('DOMContentLoaded', () => {
+            renderFontCards();
+            bindEvents();
+            drawStamp();
+            resizeSignPad();
+
+            if (document.fonts && document.fonts.ready) {
+                document.fonts.ready.then(() => {
+                    renderFontCards();
+                    drawStamp();
+                });
+            }
+        });
+    </script>
+</body>
+</html>
