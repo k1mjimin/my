@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>독도의 날 퀴즈</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+  /* 레이아웃: 파스텔 핑크-보라 그라데이션 위에 가운데 정렬된 카드 하나, 태블릿에서 큼직한 보기 버튼 */
+  :root {
+    --bg-top: #fde2f0;
+    --bg-bottom: #e4d8fb;
+    --card: #fff9fd;
+    --ink: #3d2b63;
+    --ink-soft: #7a679f;
+    --pink: #f7a8cf;
+    --purple: #a58cf0;
+    --purple-deep: #6f52c9;
+    --line: #eadcf8;
+    --ok-bg: #c9f1dc;
+    --ok-ink: #1f5a3d;
+    --no-bg: #ffd3dd;
+    --no-ink: #8a2c47;
+    --font-display: "Jua", "Noto Sans KR", sans-serif;
+    --font-body: "Noto Sans KR", system-ui, sans-serif;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  html, body { min-height: 100%; }
+  body {
+    margin: 0;
+    background: linear-gradient(160deg, var(--bg-top), var(--bg-bottom)) fixed;
+    background-color: var(--bg-top);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 16px;
+    line-height: 1.5;
+    padding-block: 20px 32px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .wrap { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .brand { font-family: var(--font-display); font-size: 1.35rem; letter-spacing: .02em; color: var(--purple-deep); }
+  .brand small { display: block; font-family: var(--font-body); font-size: .8rem; color: var(--ink-soft); letter-spacing: 0; }
+  .mute {
+    border: 2px solid var(--line); background: var(--card); color: var(--ink);
+    border-radius: 999px; padding: 8px 14px; font: 500 .9rem var(--font-body); cursor: pointer; min-height: 44px;
+  }
+
+  .card {
+    background: var(--card);
+    border-radius: 28px;
+    padding: 24px;
+    box-shadow: 0 10px 30px rgba(111, 82, 201, .14);
+    display: flex; flex-direction: column; gap: 18px;
+    min-width: 0;
+  }
+
+  .progress { display: flex; align-items: center; gap: 12px; }
+  .progress .label { font-family: var(--font-display); color: var(--purple-deep); font-size: 1.1rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .dots { display: flex; gap: 6px; flex: 1; min-width: 0; }
+  .dots span { flex: 1; height: 10px; border-radius: 99px; background: var(--line); transition: background .25s; }
+  .dots span.done { background: var(--purple); }
+  .dots span.now { background: var(--pink); }
+
+  .question { font-family: var(--font-display); font-size: clamp(1.45rem, 4.6vw, 2rem); line-height: 1.35; margin: 0; text-wrap: balance; }
+
+  .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 520px) { .choices { grid-template-columns: 1fr; } }
+  .choice {
+    display: flex; align-items: center; gap: 12px; text-align: left;
+    background: #fff; color: var(--ink);
+    border: 3px solid var(--line); border-radius: 20px;
+    padding: 14px 16px; min-height: 68px; min-width: 0;
+    font: 700 1.1rem/1.3 var(--font-body); cursor: pointer;
+    transition: transform .12s, border-color .12s, background .12s;
+  }
+  .choice .num {
+    flex: none; width: 36px; height: 36px; border-radius: 50%;
+    display: grid; place-items: center;
+    background: #f1e7fc; color: var(--purple-deep); font: 400 1.1rem var(--font-display);
+  }
+  .choice .txt { min-width: 0; overflow-wrap: anywhere; }
+  .choice:hover:not(:disabled) { border-color: var(--purple); transform: translateY(-2px); }
+  .choice:focus-visible, .btn:focus-visible, .mute:focus-visible { outline: 3px solid var(--purple-deep); outline-offset: 3px; }
+  .choice.correct { background: var(--ok-bg); border-color: #7fd3a5; color: var(--ok-ink); }
+  .choice.correct .num { background: #fff; color: var(--ok-ink); }
+  .choice.wrong { background: var(--no-bg); border-color: #f09ab0; color: var(--no-ink); animation: shake .35s; }
+  .choice.wrong .num { background: #fff; color: var(--no-ink); }
+  .choice:disabled { cursor: default; }
+  .choice:disabled:not(.correct):not(.wrong) { opacity: .55; }
+  @keyframes shake { 20% { transform: translateX(-6px); } 50% { transform: translateX(6px); } 80% { transform: translateX(-3px); } }
+
+  .feedback { min-height: 74px; border-radius: 18px; padding: 14px 16px; background: #f6effd; color: var(--ink-soft); display: flex; flex-direction: column; justify-content: center; gap: 2px; }
+  .feedback strong { font-family: var(--font-display); font-weight: 400; font-size: 1.25rem; }
+  .feedback.ok { background: var(--ok-bg); color: var(--ok-ink); }
+  .feedback.no { background: var(--no-bg); color: var(--no-ink); }
+
+  .actions { display: flex; justify-content: flex-end; }
+  .btn {
+    border: 0; border-radius: 999px; padding: 14px 28px; min-height: 52px;
+    background: linear-gradient(135deg, var(--pink), var(--purple)); color: #fff;
+    font: 400 1.2rem var(--font-display); cursor: pointer;
+    box-shadow: 0 6px 16px rgba(165, 140, 240, .45);
+    transition: transform .12s;
+  }
+  .btn:hover { transform: translateY(-2px); }
+  .btn[hidden] { display: none; }
+
+  .result { align-items: center; text-align: center; padding-block: 32px; }
+  .result .big { font-family: var(--font-display); font-size: clamp(3.5rem, 18vw, 6rem); line-height: 1; color: var(--purple-deep); font-variant-numeric: tabular-nums; }
+  .result .big small { font-size: .35em; color: var(--ink-soft); margin-left: 6px; }
+  .result h2 { font-family: var(--font-display); font-weight: 400; font-size: 1.6rem; margin: 0; text-wrap: balance; }
+  .result p { margin: 0; color: var(--ink-soft); max-width: 36ch; }
+  .tally { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .tally span { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font: 400 .95rem var(--font-display); background: var(--no-bg); color: var(--no-ink); }
+  .tally span.ok { background: var(--ok-bg); color: var(--ok-ink); }
+
+  footer { text-align: center; font-size: .85rem; color: var(--ink-soft); }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">독도의 날 퀴즈<small>10월 25일, 독도를 알아봐요</small></div>
+    <button class="mute" id="mute" type="button" aria-pressed="false">소리 켜짐</button>
+  </header>
+
+  <main class="card" id="card" aria-live="polite"></main>
+
+  <footer>한 번에 맞히면 1점이에요. 한 문제에 기회는 두 번이에요.</footer>
+</div>
+
+<script>
+(function () {
+  var QUESTIONS = [
+    { q: "독도의 날은 몇 월 며칠일까요?", a: "10월 25일", w: ["3월 1일", "8월 15일", "5월 5일"], e: "1900년 10월 25일, 대한제국이 칙령으로 독도가 우리 땅임을 분명히 밝혔어요." },
+    { q: "독도는 어느 바다에 있을까요?", a: "동해", w: ["서해", "남해", "지중해"], e: "독도는 우리나라 동쪽 바다인 동해에 있어요." },
+    { q: "독도는 어느 나라의 땅일까요?", a: "대한민국", w: ["일본", "중국", "러시아"], e: "독도는 역사적으로도, 국제법으로도 대한민국의 땅이에요." },
+    { q: "독도는 크게 어떤 두 섬으로 이루어져 있을까요?", a: "동도와 서도", w: ["남도와 북도", "상도와 하도", "대도와 소도"], e: "독도는 동도와 서도, 두 개의 큰 섬과 작은 바위섬들로 이루어져 있어요." },
+    { q: "우리나라에서 가장 동쪽에 있는 땅은 어디일까요?", a: "독도", w: ["제주도", "마라도", "백령도"], e: "독도는 우리나라 가장 동쪽 끝에 있는 땅이에요." },
+    { q: "독도는 어떻게 만들어진 섬일까요?", a: "바다 속 화산이 터져서", w: ["빙하가 녹아서", "사람이 흙을 쌓아서", "운석이 떨어져서"], e: "독도는 아주 오래전 바다 속 화산 활동으로 생겼어요." },
+    { q: "독도 가까이에 있어서, 맑은 날 독도가 보이는 섬은 어디일까요?", a: "울릉도", w: ["거제도", "강화도", "진도"], e: "울릉도에서 날씨가 아주 맑은 날 독도를 볼 수 있어요." },
+    { q: "독도는 어느 도에 속해 있을까요?", a: "경상북도", w: ["제주특별자치도", "강원특별자치도", "전라남도"], e: "독도는 경상북도 울릉군에 속해 있어요." },
+    { q: "독도에서 많이 살고 있는 새로, 보호받는 새는 무엇일까요?", a: "괭이갈매기", w: ["펭귄", "독수리", "앵무새"], e: "독도에서는 괭이갈매기가 알을 낳고 새끼를 키워요." },
+    { q: "조선 시대에 일본에 가서 독도가 우리 땅이라고 당당히 말한 사람은 누구일까요?", a: "안용복", w: ["이순신", "세종대왕", "유관순"], e: "안용복은 울릉도와 독도를 지키려고 애쓴 어부예요." }
+  ];
+
+  var card = document.getElementById("card");
+  var muteBtn = document.getElementById("mute");
+  var muted = false, ctx = null;
+  var MAX_RETRY = 1; /* 처음 선택 포함 총 2번: 틀린 뒤 다시 풀 수 있는 기회는 1번 */
+  var order, idx, score, results, answered, firstTry, tries;
+
+  /* ---------- 효과음 ---------- */
+  function audio() {
+    if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ctx = null; } }
+    if (ctx && ctx.state === "suspended") { try { ctx.resume(); } catch (e) {} }
+    return ctx;
+  }
+  function tone(freq, start, dur, type, vol) {
+    var c = audio(); if (!c || muted) return;
+    var o = c.createOscillator(), g = c.createGain();
+    o.type = type || "sine"; o.frequency.value = freq;
+    var t = c.currentTime + start;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol || 0.2, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(c.destination);
+    o.start(t); o.stop(t + dur + 0.05);
+  }
+  function soundOk() { tone(660, 0, .16, "triangle"); tone(880, .12, .16, "triangle"); tone(1175, .24, .3, "triangle"); }
+  function soundNo() { tone(220, 0, .18, "sawtooth", .12); tone(165, .16, .3, "sawtooth", .12); }
+  function soundDone() { [523, 659, 784, 1047].forEach(function (f, i) { tone(f, i * .14, .3, "triangle"); }); }
+
+  muteBtn.addEventListener("click", function () {
+    muted = !muted;
+    muteBtn.textContent = muted ? "소리 꺼짐" : "소리 켜짐";
+    muteBtn.setAttribute("aria-pressed", String(muted));
+  });
+
+  /* ---------- 유틸 ---------- */
+  function shuffle(arr) {
+    var a = arr.slice();
+    for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }
+    return a;
+  }
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+
+  /* ---------- 흐름 ---------- */
+  function start() {
+    order = shuffle(QUESTIONS.map(function (_, i) { return i; }));
+    idx = 0; score = 0; results = [];
+    showQuestion();
+  }
+
+  function showQuestion() {
+    answered = false; firstTry = true; tries = 0;
+    var item = QUESTIONS[order[idx]];
+    var opts = shuffle([item.a].concat(item.w));
+    card.className = "card";
+    card.innerHTML = "";
+
+    var prog = el("div", "progress");
+    prog.appendChild(el("div", "label", (idx + 1) + " / " + QUESTIONS.length));
+    var dots = el("div", "dots");
+    for (var i = 0; i < QUESTIONS.length; i++) {
+      dots.appendChild(el("span", i < idx ? "done" : (i === idx ? "now" : "")));
+    }
+    prog.appendChild(dots);
+    card.appendChild(prog);
+
+    card.appendChild(el("h1", "question", item.q)).style.margin = "0";
+
+    var choices = el("div", "choices");
+    choices.setAttribute("role", "group");
+    choices.setAttribute("aria-label", "보기");
+    var feedback = el("div", "feedback");
+    feedback.innerHTML = "<span>알맞은 답을 눌러 보세요.</span>";
+    var next = el("button", "btn", idx === QUESTIONS.length - 1 ? "결과 보기" : "다음 문제");
+    next.type = "button"; next.hidden = true;
+
+    opts.forEach(function (text, i) {
+      var b = el("button", "choice");
+      b.type = "button";
+      b.appendChild(el("span", "num", String(i + 1)));
+      b.appendChild(el("span", "txt", text));
+      b.addEventListener("click", function () {
+        if (answered || b.disabled) return;
+        if (text === item.a) {
+          answered = true;
+          if (firstTry) score++;
+          results.push(firstTry);
+          b.classList.add("correct");
+          Array.prototype.forEach.call(choices.children, function (c) { c.disabled = true; });
+          feedback.className = "feedback ok";
+          feedback.innerHTML = "";
+          feedback.appendChild(el("strong", null, "정답이에요!"));
+          feedback.appendChild(el("span", null, item.e));
+          next.hidden = false; next.focus();
+          soundOk();
+        } else {
+          firstTry = false;
+          tries++;
+          b.classList.add("wrong"); b.disabled = true;
+          feedback.className = "feedback no";
+          feedback.innerHTML = "";
+          if (tries > MAX_RETRY) {
+            /* 기회를 모두 썼으면 정답을 알려 주고 다음으로 넘어간다 */
+            answered = true;
+            results.push(false);
+            Array.prototype.forEach.call(choices.children, function (c) {
+              c.disabled = true;
+              if (c.querySelector(".txt").textContent === item.a) c.classList.add("correct");
+            });
+            feedback.appendChild(el("strong", null, "정답은 '" + item.a + "'이에요."));
+            feedback.appendChild(el("span", null, item.e));
+            next.hidden = false; next.focus();
+          } else {
+            feedback.appendChild(el("strong", null, "다시 생각해보세요."));
+            feedback.appendChild(el("span", null, "다시 풀 수 있는 기회가 " + (MAX_RETRY - tries + 1) + "번 남았어요."));
+          }
+          soundNo();
+        }
+      });
+      choices.appendChild(b);
+    });
+    card.appendChild(choices);
+    card.appendChild(feedback);
+
+    var actions = el("div", "actions");
+    actions.appendChild(next);
+    card.appendChild(actions);
+
+    next.addEventListener("click", function () {
+      idx++;
+      if (idx < QUESTIONS.length) showQuestion(); else showResult();
+    });
+  }
+
+  function showResult() {
+    var total = QUESTIONS.length;
+    var title, msg;
+    if (score === total) { title = "만점이에요! 독도 박사!"; msg = "독도에 대해 모두 알고 있네요. 친구에게도 알려 주세요."; }
+    else if (score >= 8) { title = "정말 잘했어요!"; msg = "거의 다 맞혔어요. 틀린 문제만 다시 도전해 볼까요?"; }
+    else if (score >= 5) { title = "잘했어요!"; msg = "절반 넘게 맞혔어요. 한 번 더 풀면 더 잘할 수 있어요."; }
+    else { title = "괜찮아요, 다시 해봐요!"; msg = "문제마다 나오는 설명을 읽고 다시 도전해 보세요."; }
+
+    card.className = "card result";
+    card.innerHTML = "";
+    card.appendChild(el("div", "label", "내 점수")).style.cssText = "font-family:var(--font-display);color:var(--ink-soft)";
+    var big = el("div", "big", String(score * 10));
+    big.appendChild(el("small", null, "점"));
+    card.appendChild(big);
+    card.appendChild(el("p", null, total + "문제 중 " + score + "문제를 한 번에 맞혔어요."));
+    var tally = el("div", "tally");
+    results.forEach(function (ok, i) { tally.appendChild(el("span", ok ? "ok" : "", String(i + 1))); });
+    card.appendChild(tally);
+    card.appendChild(el("h2", null, title));
+    card.appendChild(el("p", null, msg));
+    var again = el("button", "btn", "다시 도전하기");
+    again.type = "button";
+    again.addEventListener("click", start);
+    card.appendChild(again);
+    again.focus();
+    soundDone();
+  }
+
+  start();
+})();
+</script>
+</body>
+</html>
