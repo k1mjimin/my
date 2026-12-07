@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>KDC 주류 짝맞추기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap">
+<style>
+/* Layout: 세로 화면은 한 열 중앙 정렬, 태블릿 가로 화면은 왼쪽 안내판과 오른쪽 카드판의 두 열. 제목, 소개, 설정 줄, 점수판, 5열(폰은 4열) 카드판 20장, 다시 시작, 주류 한눈에 보기 순서 */
+:root {
+  --bg-top: #fde3f1;
+  --bg-bottom: #e8dcff;
+  --ink: #4a2f6b;
+  --ink-soft: #7a5f9a;
+  --pink: #f7a8cf;
+  --pink-deep: #d9578f;
+  --purple: #b79bf0;
+  --purple-deep: #7a56cf;
+  --paper: #fffafd;
+  --glow: #fff2b8;
+  --font-display: "Jua", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --font-body: "Gowun Dodum", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html { font-size: 16px; -webkit-text-size-adjust: 100%; }
+html, body { min-height: 100%; }
+body {
+  margin: 0;
+  background-color: var(--bg-top);
+  background-image: linear-gradient(160deg, var(--bg-top) 0%, var(--bg-bottom) 100%);
+  background-attachment: fixed;
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 1rem;
+  line-height: 1.5;
+  padding-top: max(20px, env(safe-area-inset-top, 0px));
+  padding-bottom: max(40px, env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { width: min(100%, 620px); margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+h1 {
+  font-family: var(--font-display); font-weight: 400;
+  font-size: clamp(2rem, 8vw, 2.8rem); margin: 0; text-align: center;
+  color: var(--purple-deep); text-wrap: balance; text-shadow: 0 3px 0 #fff;
+}
+.sub { margin: -6px 0 0; text-align: center; color: var(--ink-soft); }
+
+.intro, details.ref {
+  background: var(--paper); border: 3px solid #fff; border-radius: 22px;
+  padding: 14px 18px; box-shadow: 0 6px 0 rgba(183, 155, 240, .35);
+}
+.intro h2 { font-family: var(--font-display); font-weight: 400; font-size: 1.2rem; margin: 0 0 6px; color: var(--pink-deep); }
+.intro ol { margin: 0; padding-left: 1.3em; display: grid; gap: 2px; }
+.intro li::marker { color: var(--purple-deep); font-weight: 700; }
+.intro .ex { display: inline-block; font-family: var(--font-display); padding: 0 8px; border-radius: 8px; }
+.ex.n { background: #ffe0ee; color: var(--pink-deep); }
+.ex.t { background: #ece3ff; color: var(--purple-deep); }
+
+.bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.levels { display: flex; gap: 6px; background: rgba(255,255,255,.7); padding: 5px; border-radius: 999px; }
+.levels button, .btn {
+  font-family: var(--font-display); font-size: 1.05rem; border: 0; cursor: pointer;
+  border-radius: 999px; padding: 8px 18px; color: var(--ink); background: transparent; min-height: 44px;
+}
+.levels button[aria-pressed="true"] { background: var(--purple-deep); color: #fff; box-shadow: 0 3px 0 #5a3aa8; }
+.btn { background: var(--pink-deep); color: #fff; box-shadow: 0 4px 0 #b13e72; }
+.btn.ghost { background: #fff; color: var(--purple-deep); box-shadow: 0 4px 0 rgba(138,104,216,.35); }
+.btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #b13e72; }
+.btn.ghost:active { box-shadow: 0 1px 0 rgba(138,104,216,.35); }
+button:focus-visible, summary:focus-visible { outline: 4px solid var(--purple-deep); outline-offset: 3px; }
+
+.score { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.stat { background: var(--paper); border: 3px solid #fff; border-radius: 18px; padding: 8px 6px; text-align: center; box-shadow: 0 4px 0 rgba(224,112,159,.25); }
+.stat span { display: block; font-size: .9rem; color: var(--ink-soft); }
+.stat b { font-family: var(--font-display); font-weight: 400; font-size: 1.8rem; color: var(--pink-deep); font-variant-numeric: tabular-nums; line-height: 1.2; display: inline-block; }
+.stat.bump b { animation: bump .45s ease; }
+@keyframes bump { 40% { transform: scale(1.35); color: var(--purple-deep); } }
+
+.board { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 480px) { .board { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; } }
+.card { container-type: inline-size; position: relative; display: block; aspect-ratio: 1; padding: 0; border: 0; background: none; cursor: pointer; perspective: 700px; -webkit-tap-highlight-color: transparent; }
+.inner { position: absolute; inset: 0; display: block; transform-style: preserve-3d; transition: transform .45s cubic-bezier(.3, 1.3, .5, 1); }
+.card.flipped .inner { transform: rotateY(180deg); }
+.face { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 16px; backface-visibility: hidden; -webkit-backface-visibility: hidden; border: 3px solid #fff; overflow: hidden; }
+.back {
+  background-color: var(--purple);
+  background-image: radial-gradient(circle at 25% 25%, rgba(255,255,255,.35) 0 6px, transparent 7px), radial-gradient(circle at 75% 75%, rgba(255,255,255,.35) 0 6px, transparent 7px);
+  box-shadow: 0 5px 0 var(--purple-deep); color: #fff; font-size: clamp(1.4rem, 6vw, 2.2rem); font-size: 30cqw;
+}
+.card:not(.flipped):hover .back { background-color: #c4abf5; }
+.front { background: var(--paper); transform: rotateY(180deg); line-height: 1.1; text-align: center; padding: 4px; }
+.front .txt { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.card.num .front { box-shadow: 0 5px 0 rgba(217,87,143,.4); color: var(--pink-deep); }
+.card.num .front .txt { font-family: var(--font-display); font-size: clamp(1.5rem, 6.4vw, 2.4rem); font-size: 27cqw; letter-spacing: .02em; }
+.card.name .front { box-shadow: 0 5px 0 rgba(122,86,207,.4); color: var(--purple-deep); }
+.card.name .front .txt { font-family: var(--font-display); font-size: clamp(.7rem, 2.9vw, 1rem); font-size: 13.5cqw; line-height: 1.15; word-break: keep-all; }
+.card.name .emo { font-size: clamp(1.1rem, 4.4vw, 1.6rem); font-size: 21cqw; }
+.nohint .emo { display: none; }
+.card.matched .front { background: var(--glow); border-color: var(--pink); animation: pop .5s ease; }
+.card.matched { cursor: default; }
+@keyframes pop { 40% { transform: rotateY(180deg) scale(1.12); } }
+
+.hint { text-align: center; margin: 0; min-height: 1.5em; color: var(--ink-soft); }
+.hint b { font-family: var(--font-display); font-weight: 400; color: var(--pink-deep); }
+
+details.ref summary { cursor: pointer; font-family: var(--font-display); font-size: 1.15rem; color: var(--purple-deep); min-height: 32px; }
+details.ref ul { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px 14px; }
+details.ref li { display: flex; align-items: baseline; gap: 8px; }
+details.ref li b { font-family: var(--font-display); font-weight: 400; color: var(--pink-deep); font-variant-numeric: tabular-nums; min-width: 2.6em; }
+
+.overlay { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 16px; background: rgba(74, 47, 107, .35); }
+.overlay[hidden] { display: none !important; }
+.modal { width: min(100%, 400px); background: var(--paper); border: 4px solid #fff; border-radius: 28px; padding: 26px 22px; text-align: center; box-shadow: 0 10px 0 rgba(183,155,240,.6); animation: rise .5s cubic-bezier(.3, 1.4, .5, 1); }
+.modal .big { font-size: 4rem; line-height: 1; }
+.modal h2 { font-family: var(--font-display); font-weight: 400; font-size: 2rem; margin: 8px 0 4px; color: var(--pink-deep); }
+.modal p { margin: 0 0 16px; }
+@keyframes rise { from { transform: translateY(30px) scale(.9); opacity: 0; } }
+canvas#fx { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 30; pointer-events: none; }
+
+/* 태블릿과 터치 화면 */
+.card, .btn, .levels button, summary { touch-action: manipulation; }
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.acts { display: flex; flex-wrap: wrap; gap: 10px; }
+.stage { display: flex; flex-direction: column; gap: 14px; }
+@media (min-width: 700px) {
+  html { font-size: 18px; }
+  .wrap { width: min(100%, 680px); }
+  h1 { font-size: 2.3rem; }
+  .board { gap: 14px; }
+  .levels button, .btn { min-height: 50px; }
+}
+@media (min-width: 700px) and (orientation: portrait) {
+  .intro ol { columns: 2; column-gap: 28px; }
+  .intro li { break-inside: avoid; }
+}
+@media (min-width: 860px) and (min-height: 560px) and (orientation: landscape) {
+  body { padding-block: 16px; }
+  .wrap { width: min(100%, 1180px); display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); column-gap: 28px; row-gap: 12px; align-content: start; }
+  .layout > * { grid-column: 1; }
+  .layout > .stage { grid-column: 2; grid-row: 1 / span 6; align-self: center; justify-self: center; width: min(100%, calc((100vh - 130px) * 1.25)); width: min(100%, calc((100dvh - 130px) * 1.25)); }
+  h1 { font-size: 2rem; text-align: left; }
+  .sub { text-align: left; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inner { transition-duration: .01s; }
+  .stat.bump b, .card.matched .front, .modal { animation: none; }
+}
+</style>
+
+</head>
+<body>
+<div class="wrap layout">
+  <h1>KDC 주류 짝맞추기</h1>
+  <p class="sub">분류 번호와 주류 이름을 짝지어 보세요!</p>
+
+  <section class="intro" aria-labelledby="introTitle">
+    <h2 id="introTitle">이렇게 놀아요</h2>
+    <ol>
+      <li>카드를 눌러 한 장씩 뒤집어요.</li>
+      <li>번호 카드 <span class="ex n">300</span> 와 이름 카드 <span class="ex t">Social Sciences</span> 처럼 짝을 찾아요.</li>
+      <li>맞히면 10점! 틀리면 1초 뒤에 다시 뒤집혀요.</li>
+      <li>10쌍을 모두 찾으면 폭죽이 터져요.</li>
+    </ol>
+  </section>
+
+  <div class="bar">
+    <div class="levels" role="group" aria-label="난이도">
+      <button type="button" id="lvEasy" aria-pressed="true">그림 힌트 있음</button>
+      <button type="button" id="lvHard" aria-pressed="false">도전 (힌트 없음)</button>
+    </div>
+    <div class="acts">
+      <button type="button" class="btn ghost" id="soundBtn" aria-pressed="true">소리 켜짐</button>
+      <button type="button" class="btn" id="restart">다시 시작</button>
+    </div>
+  </div>
+
+  <div class="score" aria-live="polite">
+    <div class="stat"><span>점수</span><b id="score">0</b></div>
+    <div class="stat"><span>시도</span><b id="tries">0</b></div>
+    <div class="stat"><span>찾은 짝</span><b id="found">0/10</b></div>
+  </div>
+
+  <div class="stage">
+    <div class="board" id="board" role="group" aria-label="카드판"></div>
+    <p class="hint" id="hint" aria-live="polite">카드를 눌러 시작해요!</p>
+  </div>
+
+  <details class="ref">
+    <summary>KDC 주류 한눈에 보기</summary>
+    <ul id="refList"></ul>
+  </details>
+</div>
+
+<div class="overlay" id="winBox" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="winTitle">
+    <div class="big">🎉</div>
+    <h2 id="winTitle">참 잘했어요!</h2>
+    <p id="winText"></p>
+    <button type="button" class="btn" id="again">한 번 더 놀기</button>
+  </div>
+</div>
+<canvas id="fx" aria-hidden="true"></canvas>
+
+<script>
+(function () {
+  var CLASSES = [
+    ["000", "General Works", "📚"], ["100", "Philosophy", "🤔"], ["200", "Religion", "🕊️"],
+    ["300", "Social Sciences", "🏛️"], ["400", "Natural Sciences", "🔬"], ["500", "Technology", "⚙️"],
+    ["600", "Arts", "🎨"], ["700", "Language", "🗣️"], ["800", "Literature", "✍️"], ["900", "History", "🏺"]
+  ];
+  var PAIRS = CLASSES.length;
+  var $ = function (id) { return document.getElementById(id); };
+  var board = $("board"), hint = $("hint");
+  var first = null, lock = false, found = 0, tries = 0, score = 0, soundOn = true;
+
+  /* 주류 한눈에 보기 */
+  $("refList").innerHTML = CLASSES.map(function (c) {
+    return "<li><b>" + c[0] + "</b><span>" + c[1] + "</span></li>";
+  }).join("");
+
+  /* ---------- 효과음 (WebAudio) ---------- */
+  var ac = null;
+  function ctx() {
+    if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ac = null; } }
+    if (ac && ac.state === "suspended") { ac.resume(); }
+    return ac;
+  }
+  function tone(freq, start, dur, type, vol) {
+    var a = ctx(); if (!a || !soundOn) return;
+    var o = a.createOscillator(), g = a.createGain(), t = a.currentTime + start;
+    o.type = type || "sine"; o.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol || 0.15, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + dur + 0.05);
+  }
+  var sfx = {
+    flip: function () { tone(520, 0, .09, "triangle", .12); },
+    match: function () { tone(660, 0, .15, "sine", .18); tone(880, .12, .22, "sine", .18); },
+    miss: function () { tone(300, 0, .18, "triangle", .12); tone(230, .12, .22, "triangle", .12); },
+    win: function () { [523, 659, 784, 1047, 1319].forEach(function (f, i) { tone(f, i * .12, .3, "triangle", .2); }); }
+  };
+
+  /* ---------- 폭죽 ---------- */
+  var cv = $("fx"), cx = cv.getContext("2d"), parts = [], raf = 0;
+  var COLORS = ["#f7a8cf", "#e0709f", "#b79bf0", "#8a68d8", "#fff2b8", "#ffd1e8", "#cbb8ff"];
+  function sizeCanvas() {
+    var d = window.devicePixelRatio || 1;
+    cv.width = innerWidth * d; cv.height = innerHeight * d;
+    cx.setTransform(d, 0, 0, d, 0, 0);
+  }
+  function burst(x, y, n) {
+    for (var i = 0; i < n; i++) {
+      var ang = Math.random() * Math.PI * 2, sp = 3 + Math.random() * 7;
+      parts.push({
+        x: x, y: y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - 3,
+        r: 3 + Math.random() * 5, c: COLORS[(Math.random() * COLORS.length) | 0],
+        life: 70 + Math.random() * 50, age: 0, shape: Math.random() < .35 ? "star" : "dot"
+      });
+    }
+  }
+  function drawStar(x, y, r) {
+    cx.beginPath();
+    for (var i = 0; i < 10; i++) {
+      var rr = i % 2 ? r * .45 : r, a = -Math.PI / 2 + i * Math.PI / 5;
+      cx[i ? "lineTo" : "moveTo"](x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+    }
+    cx.closePath(); cx.fill();
+  }
+  function tick() {
+    cx.clearRect(0, 0, innerWidth, innerHeight);
+    parts = parts.filter(function (p) { return p.age < p.life; });
+    parts.forEach(function (p) {
+      p.age++; p.vy += .18; p.vx *= .99; p.x += p.vx; p.y += p.vy;
+      cx.globalAlpha = Math.max(0, 1 - p.age / p.life); cx.fillStyle = p.c;
+      if (p.shape === "star") { drawStar(p.x, p.y, p.r * 1.6); }
+      else { cx.beginPath(); cx.arc(p.x, p.y, p.r, 0, 7); cx.fill(); }
+    });
+    cx.globalAlpha = 1;
+    if (parts.length) { raf = requestAnimationFrame(tick); } else { raf = 0; cx.clearRect(0, 0, innerWidth, innerHeight); }
+  }
+  function fireworks() {
+    sizeCanvas();
+    var w = innerWidth, h = innerHeight;
+    [0, 350, 700, 1050, 1400].forEach(function (d) {
+      setTimeout(function () {
+        burst(w * (.2 + Math.random() * .6), h * (.2 + Math.random() * .3), 70);
+        if (!raf) raf = requestAnimationFrame(tick);
+      }, d);
+    });
+  }
+
+  /* ---------- 게임 ---------- */
+  function shuffle(a) {
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = (Math.random() * (i + 1)) | 0, t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+  function setStat(id, val, bump) {
+    $(id).textContent = val;
+    if (bump) { var box = $(id).parentNode; box.classList.remove("bump"); void box.offsetWidth; box.classList.add("bump"); }
+  }
+  function refresh() {
+    setStat("score", score); setStat("tries", tries);
+    $("found").textContent = found + "/" + PAIRS;
+  }
+  function label(card) {
+    var n = Number(card.dataset.i) + 1, kind = card.dataset.kind === "num" ? "분류 번호" : "주류 이름";
+    if (card.classList.contains("matched")) return n + "번 카드, " + kind + " " + card.dataset.text + ", 짝을 찾았어요";
+    if (card.classList.contains("flipped")) return n + "번 카드, " + kind + " " + card.dataset.text;
+    return n + "번 카드, 뒤집지 않음";
+  }
+  function newGame() {
+    first = null; lock = false; found = 0; tries = 0; score = 0;
+    $("winBox").hidden = true;
+    var deck = [];
+    CLASSES.forEach(function (c) {
+      deck.push({ code: c[0], kind: "num", text: c[0], emo: "" });
+      deck.push({ code: c[0], kind: "name", text: c[1], emo: c[2] });
+    });
+    shuffle(deck);
+    board.innerHTML = "";
+    deck.forEach(function (d, i) {
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "card " + d.kind;
+      b.dataset.i = i; b.dataset.code = d.code; b.dataset.kind = d.kind; b.dataset.text = d.text;
+      var body = d.kind === "name"
+        ? '<span class="emo" aria-hidden="true">' + d.emo + '</span><span>' + d.text + '</span>'
+        : d.text;
+      b.innerHTML = '<span class="inner"><span class="face back" aria-hidden="true">★</span><span class="face front" aria-hidden="true"><span class="txt">' + body + '</span></span></span>';
+      b.setAttribute("aria-label", label(b));
+      board.appendChild(b);
+    });
+    hint.textContent = "카드를 눌러 시작해요!";
+    refresh();
+  }
+  function flip(card, on) {
+    card.classList.toggle("flipped", on);
+    card.setAttribute("aria-label", label(card));
+  }
+  function name(code) { return CLASSES.filter(function (c) { return c[0] === code; })[0][1]; }
+  function win() {
+    sfx.win(); fireworks();
+    $("winText").textContent = "KDC 주류 10개를 모두 짝지었어요! " + tries + "번 만에 " + score + "점을 모았어요.";
+    hint.textContent = "";
+    setTimeout(function () { $("winBox").hidden = false; $("again").focus(); }, 900);
+  }
+  board.addEventListener("click", function (e) {
+    var card = e.target.closest(".card");
+    if (!card || lock || card.classList.contains("flipped")) return;
+    ctx(); sfx.flip(); flip(card, true);
+    if (!first) { first = card; hint.textContent = "짝이 되는 카드는 어디 있을까요?"; return; }
+    var second = card; tries++;
+    var same = first.dataset.code === second.dataset.code && first.dataset.kind !== second.dataset.kind;
+    if (same) {
+      var code = first.dataset.code;
+      [first, second].forEach(function (c) { c.classList.add("matched"); c.setAttribute("aria-label", label(c)); });
+      found++; score += 10; first = null;
+      setTimeout(sfx.match, 180);
+      setStat("score", score, true); setStat("tries", tries); $("found").textContent = found + "/" + PAIRS;
+      hint.innerHTML = "맞았어요! <b>" + code + "</b>은 <b>" + name(code) + "</b> (+10점)";
+      if (found === PAIRS) { win(); }
+    } else {
+      lock = true; var a = first, b = second; first = null;
+      setStat("tries", tries); hint.textContent = "아쉬워요, 다시 찾아봐요!";
+      setTimeout(sfx.miss, 350);
+      setTimeout(function () { flip(a, false); flip(b, false); lock = false; }, 1000);
+    }
+  });
+
+  function setHint(on) {
+    board.classList.toggle("nohint", !on);
+    $("lvEasy").setAttribute("aria-pressed", String(on));
+    $("lvHard").setAttribute("aria-pressed", String(!on));
+  }
+  $("lvEasy").onclick = function () { setHint(true); newGame(); };
+  $("lvHard").onclick = function () { setHint(false); newGame(); };
+  $("restart").onclick = newGame;
+  $("again").onclick = newGame;
+  $("soundBtn").onclick = function () {
+    soundOn = !soundOn;
+    this.setAttribute("aria-pressed", String(soundOn));
+    this.textContent = soundOn ? "소리 켜짐" : "소리 꺼짐";
+    if (soundOn) { ctx(); sfx.flip(); }
+  };
+  addEventListener("resize", function () { if (raf) sizeCanvas(); });
+  newGame();
+})();
+</script>
+
+</body>
+</html>
